@@ -23,12 +23,14 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Evaluation / golden set:** a set of example messages with hand-written correct answers. The app's AI is run over them and scored, to show how often it gets things right.
 - **Faking / mocking:** in a test, swapping a real outside service (like Claude or Google) for a stand-in that returns ready-made answers, so the test is fast, free and gives the same result every time.
 - **First-fit packing:** a simple rule for loading vans: take the biggest item and put it in the first van with room, then repeat.
+- **Formula injection:** when text typed by an outsider (for example a customer message starting with "=") is treated by a spreadsheet as a formula and run. Writing values "RAW" prevents it.
 - **Git / repository (repo):** a tool that records every change to the project's files; the repo is the project folder it tracks.
 - **Git branch:** a separate line of work in git. Changes on the branch (`build/order-desk`) don't touch the original (`master`) until you choose to merge them.
 - **.gitignore:** a list of files git must never track, such as secrets.
 - **Google Apps Script:** Google's JavaScript for adding menus and buttons inside Google Sheets.
 - **Google service account:** a robot Google account the app uses to read and write the Sheet, so it doesn't need your personal login. Its key is a JSON file kept out of git.
 - **gspread:** a Python library for reading and writing Google Sheets.
+- **Header row:** the first row of a Sheet tab, holding the column names. The app finds columns by these names, not by position.
 - **Interface:** an agreed list of things a piece of code can do (read, append, update), so other code can use it without knowing how it works inside.
 - **Lead agent:** the main agent that plans, assigns tasks, answers questions and keeps the wiki.
 - **Ledger (progress ledger):** the lead's running list of which build tasks are done, so work can pick up where it left off instead of being redone.
@@ -43,6 +45,8 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Pydantic:** a Python library for describing the exact shape of data; used to define what fields the AI must return.
 - **pytest:** the Python tool that finds and runs the project's tests and reports which pass or fail.
 - **Python:** the programming language the app is written in.
+- **Rate limit:** a cap on how many requests an app may send to a service (like Google Sheets) in a given time.
+- **RAW (write mode):** a Google Sheets setting that stores exactly the value sent, without turning it into a formula, date or number.
 - **requirements.txt:** the list of Python packages (and versions) the project needs, so anyone can install the same set.
 - **Schema:** the written-down structure of the data: every Sheet tab, its columns and their types, kept in one file (`orderdesk/schema.py`) so all parts of the app agree.
 - **SDK (Software Development Kit):** a ready-made library for using an API; here the `anthropic` Python package.

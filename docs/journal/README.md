@@ -31,6 +31,7 @@ The scribe agent keeps it. It is built from the storyboard (`docs/board.md`), th
 | 08 | 2026-12-16 | [Writing the build plan and starting the build](08-build-plan-and-start.md) |
 | 09 | 2026-12-16 | [Task 1: project skeleton, settings and the Sheet's structure](09-task1-skeleton-and-schema.md) |
 | 10 | 2026-12-16 | [Task 2: how the app reads and writes data](10-task2-store-and-local-copy.md) |
+| 11 | 2026-12-17 | [Task 3: connecting to the real Google Sheet](11-task3-real-google-sheet.md) |
 
 ## Other pages
 

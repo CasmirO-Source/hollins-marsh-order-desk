@@ -11,6 +11,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - State the assumptions: 12 staff, about 20 orders a week aiming for 40, about £3,800 average order, 3 vans, 6 trade partners, London and the South East. (05)
 - The app re-reads a cell before changing it, so it never overwrites a colleague's hand edit in the Sheet. (10)
 - Orders keep short, readable IDs like HM-1043 that staff can say on the phone. (10)
+- Shares the Sheet safely: only touches the cells it changes, copes with moved columns, and a customer's "=" can't become a formula. (11)
 - What I made: Order Desk (fill in once built).
 
 ## 2. How you worked: tools, steps, choices
@@ -26,6 +27,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Review in action: the reviewer agent caught that a Sheet cell saying "nan" would crash the app; fixed, tested, re-checked. (09)
 - One Store, two backends: Google Sheet for real, a local Excel copy for tests and as a demo fallback, so tests need no internet. (10)
 - Small review notes weren't ignored: a weak test was scheduled for fixing in the next task. (10)
+- Tests use a fake Google Sheet in memory. The builder flagged two risks itself, and the reviewer caught a bug that could have undone a colleague's edit; fixed with a test that proves it. (11)
 
 ## 3. What you'd do next with Sam, given another week
 
