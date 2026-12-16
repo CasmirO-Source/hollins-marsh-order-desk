@@ -65,18 +65,51 @@ def check_update_with_matching_expect(store) -> None:
 
 def check_update_stale_raises(store) -> None:
     store.ensure_tabs()
-    store.append("Orders", [_order("HM-1001", postcode="Hague Green")])
+    store.append("Orders", [_order("HM-1001", postcode="Old Town")])
+    seen = store.read("Orders")[0]["delivery_postcode"]  # what our user was looking at
+    assert seen == "Old Town"
     # Someone else changes the cell after we read it.
     store.update("Orders", {"order_id": "HM-1001"}, {"delivery_postcode": "Hague Green"})
     try:
-        store.update("Orders", {"order_id": "HM-1001"}, {"status": "Quoted"}, expect={"delivery_postcode": "Old Town"})
+        store.update(
+            "Orders",
+            {"order_id": "HM-1001"},
+            {"delivery_postcode": "New Town"},
+            expect={"delivery_postcode": "Old Town"},
+        )
     except StaleWrite as error:
         assert error.field == "delivery_postcode"
         assert error.expected == "Old Town"
         assert error.actual == "Hague Green"
     else:
         raise AssertionError("StaleWrite was not raised")
-    assert store.read("Orders")[0]["status"] == "Enquiry"  # nothing written
+    assert store.read("Orders")[0]["delivery_postcode"] == "Hague Green"  # their edit survived
+
+
+def check_unknown_column_raises_clear_error(store) -> None:
+    store.ensure_tabs()
+    store.append("Orders", [_order("HM-1001")])
+    calls = {
+        "append key": lambda: store.append("Orders", [{"order_id": "HM-1002", "colour": "red"}]),
+        "update key": lambda: store.update("Orders", {"orderid": "HM-1001"}, {"status": "Quoted"}),
+        "update changes": lambda: store.update("Orders", {"order_id": "HM-1001"}, {"staus": "Quoted"}),
+        "update expect": lambda: store.update("Orders", {"order_id": "HM-1001"}, {"status": "Quoted"}, expect={"colour": "red"}),
+    }
+    bad_names = {"append key": "colour", "update key": "orderid", "update changes": "staus", "update expect": "colour"}
+    for label, call in calls.items():
+        try:
+            call()
+        except ValueError as error:
+            assert str(error) == f"Unknown column '{bad_names[label]}' in tab 'Orders'", label
+        else:
+            raise AssertionError(f"ValueError not raised for {label}")
+    try:
+        store.append("Nope", [{"a": 1}])
+    except ValueError as error:
+        assert "Nope" in str(error)
+    else:
+        raise AssertionError("ValueError not raised for unknown tab")
+    assert [r["order_id"] for r in store.read("Orders")] == ["HM-1001"]  # nothing written
 
 
 def check_update_missing_row_raises(store) -> None:

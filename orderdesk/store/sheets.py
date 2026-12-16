@@ -1,0 +1,153 @@
+"""SheetsStore: the real Google Sheet as the database.
+
+The team keeps editing the Sheet by hand while the app runs, so two rules
+matter most here:
+  * `read` may use a short 30-second cache (Google limits how often we can ask).
+  * `update` NEVER uses the cache: it fetches the tab fresh, checks that the row
+    still says what the person saw, and only then writes.
+"""
+import time
+
+import gspread
+
+from orderdesk.config import Settings
+from orderdesk.schema import TABS, coerce_row
+from orderdesk.store.base import RowNotFound, Store, check_columns, check_expected, row_matches_key
+
+CACHE_SECONDS = 30
+WRITE_MODE = "USER_ENTERED"  # Sheets treats typed text like a person typing it: "600" becomes a number
+
+
+def column_letters(number: int) -> str:
+    """1 -> "A", 26 -> "Z", 27 -> "AA": the column names in A1 notation."""
+    letters = ""
+    while number > 0:
+        number, remainder = divmod(number - 1, 26)
+        letters = chr(ord("A") + remainder) + letters
+    return letters
+
+
+def _is_blank(cells: list) -> bool:
+    return all(str(cell).strip() == "" for cell in cells)
+
+
+class SheetsStore(Store):
+    def __init__(self, spreadsheet):
+        """`spreadsheet` is a gspread Spreadsheet (or the test fake)."""
+        self.spreadsheet = spreadsheet
+        self._worksheets: dict = {}  # tab name -> worksheet object
+        self._cache: dict[str, tuple[float, list[list[str]]]] = {}  # tab -> (time read, values)
+
+    @classmethod
+    def connect(cls, settings: Settings) -> "SheetsStore":
+        """Open the real Sheet. The only place that talks to Google to log in."""
+        if not settings.sheet_id:
+            raise ValueError("SHEET_ID is not set: add the Sheet's ID to .env")
+        client = gspread.service_account(filename=settings.service_account_file)
+        return cls(client.open_by_key(settings.sheet_id))
+
+    # --- finding and reading tabs -------------------------------------------
+
+    def _worksheet(self, tab: str):
+        if tab not in self._worksheets:
+            self._worksheets = {sheet.title: sheet for sheet in self.spreadsheet.worksheets()}
+        if tab not in self._worksheets:
+            raise ValueError(f"Tab '{tab}' is not in the Google Sheet: run ensure_tabs first")
+        return self._worksheets[tab]
+
+    def _fetch(self, tab: str) -> list[list[str]]:
+        """Ask Google for the tab right now, and remember the answer."""
+        values = self._worksheet(tab).get_all_values()
+        self._cache[tab] = (time.monotonic(), values)
+        return values
+
+    def _cached(self, tab: str) -> list[list[str]]:
+        """The tab's values, from the cache if they are under 30 seconds old."""
+        if tab in self._cache:
+            read_at, values = self._cache[tab]
+            if time.monotonic() - read_at < CACHE_SECONDS:
+                return values
+        return self._fetch(tab)
+
+    def refresh(self) -> None:
+        self._cache.clear()
+
+    @staticmethod
+    def _data_rows(values: list[list[str]]) -> list[tuple[int, dict]]:
+        """(sheet row number, raw row dict) for every non-blank row under the header."""
+        if not values:
+            return []
+        header = values[0]
+        found = []
+        for number, cells in enumerate(values[1:], start=2):  # row 1 is the header
+            if not _is_blank(cells):
+                found.append((number, dict(zip(header, cells))))
+        return found
+
+    def read(self, tab: str) -> list[dict]:
+        check_columns(tab, [])
+        return [coerce_row(tab, raw) for _, raw in self._data_rows(self._cached(tab))]
+
+    # --- writing -------------------------------------------------------------
+
+    def ensure_tabs(self) -> None:
+        existing = {sheet.title: sheet for sheet in self.spreadsheet.worksheets()}
+        for tab, columns in TABS.items():
+            sheet = existing.get(tab)
+            if sheet is None:
+                sheet = self.spreadsheet.add_worksheet(tab, rows=1000, cols=len(columns))
+                sheet.append_rows([columns], value_input_option=WRITE_MODE)
+            elif not sheet.get_all_values():
+                sheet.append_rows([columns], value_input_option=WRITE_MODE)  # blank tab: add headers only
+        self._worksheets = {}
+        self.refresh()
+
+    def _as_cells(self, tab: str, row: dict) -> list:
+        return [row.get(column) for column in TABS[tab]]
+
+    def append(self, tab: str, rows: list[dict]) -> None:
+        for row in rows:
+            check_columns(tab, row)
+        if not rows:
+            return
+        self._worksheet(tab).append_rows([self._as_cells(tab, row) for row in rows], value_input_option=WRITE_MODE)
+        self._cache.pop(tab, None)
+
+    def update(self, tab: str, key: dict, changes: dict, expect: dict | None = None) -> None:
+        check_columns(tab, [*key, *changes, *(expect or {})])
+        values = self._fetch(tab)  # always fresh: the cache could hide a hand edit
+        for number, raw in self._data_rows(values):
+            row = coerce_row(tab, raw)
+            if row_matches_key(tab, row, key):
+                check_expected(tab, row, expect)
+                self._write_changes(tab, number, values[number - 1], changes)
+                return
+        raise RowNotFound(f"{tab}: no row with {key}")
+
+    def _write_changes(self, tab: str, number: int, current_cells: list[str], changes: dict) -> None:
+        """Write one row range covering just the changed columns.
+
+        Why not the whole row: cells we are not changing (formulas, a column
+        someone is typing in right now) are left exactly as they are.
+        """
+        if not changes:
+            return
+        columns = TABS[tab]
+        positions = [columns.index(field) for field in changes]
+        first, last = min(positions), max(positions)
+        cells = [*current_cells, *[""] * (len(columns) - len(current_cells))]  # Google trims empty trailing cells
+        block = cells[first : last + 1]
+        for field, value in changes.items():
+            block[columns.index(field) - first] = value
+        range_name = f"{column_letters(first + 1)}{number}:{column_letters(last + 1)}{number}"
+        self._worksheet(tab).update(values=[block], range_name=range_name, value_input_option=WRITE_MODE)
+        self._cache.pop(tab, None)
+
+    def replace_all(self, tab: str, rows: list[dict]) -> None:
+        check_columns(tab, [])
+        for row in rows:
+            check_columns(tab, row)
+        sheet = self._worksheet(tab)
+        sheet.clear()
+        sheet.append_rows([TABS[tab]] + [self._as_cells(tab, row) for row in rows], value_input_option=WRITE_MODE)
+        self._cache.pop(tab, None)

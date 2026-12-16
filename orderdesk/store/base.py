@@ -6,8 +6,9 @@ real thing uses Google Sheets, with identical behaviour.
 """
 import re
 from abc import ABC, abstractmethod
+from typing import Iterable
 
-from orderdesk.schema import coerce_row
+from orderdesk.schema import TABS, coerce_row
 
 
 class RowNotFound(Exception):
@@ -27,6 +28,19 @@ class StaleWrite(Exception):
 def _blank_to_none(value):
     """Treat None and "" as the same thing: an empty cell."""
     return None if value == "" else value
+
+
+def check_columns(tab: str, names: Iterable[str]) -> None:
+    """Raise a clear ValueError if the tab, or any column name, is not in the schema.
+
+    Why: without this a typo like "staus" would silently be ignored (coerce_row
+    drops unknown keys) or fail with an obscure error deep inside a backend.
+    """
+    if tab not in TABS:
+        raise ValueError(f"Unknown tab '{tab}'")
+    for name in names:
+        if name not in TABS[tab]:
+            raise ValueError(f"Unknown column '{name}' in tab '{tab}'")
 
 
 def row_matches_key(tab: str, row: dict, key: dict) -> bool:

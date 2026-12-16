@@ -9,7 +9,7 @@ from pathlib import Path
 from openpyxl import Workbook, load_workbook
 
 from orderdesk.schema import TABS, coerce_row
-from orderdesk.store.base import RowNotFound, Store, check_expected, row_matches_key
+from orderdesk.store.base import RowNotFound, Store, check_columns, check_expected, row_matches_key
 
 
 class LocalStore(Store):
@@ -52,9 +52,12 @@ class LocalStore(Store):
         workbook.save(self.path)
 
     def append(self, tab: str, rows: list[dict]) -> None:
+        for row in rows:
+            check_columns(tab, row)
         self._write_rows(tab, rows)
 
     def update(self, tab: str, key: dict, changes: dict, expect: dict | None = None) -> None:
+        check_columns(tab, [*key, *changes, *(expect or {})])
         workbook = self._load()  # fresh read: no cache between check and write
         sheet = workbook[tab]
         header = [cell.value for cell in sheet[1]]

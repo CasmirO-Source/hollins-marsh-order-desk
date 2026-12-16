@@ -1,0 +1,113 @@
+"""Run the shared Store contract against SheetsStore, using a fake spreadsheet.
+
+No test here touches Google: the fake only imitates the few gspread calls we use.
+"""
+import pytest
+
+from orderdesk.config import Settings
+from orderdesk.schema import TABS
+from orderdesk.store import SheetsStore, StaleWrite, get_store
+from orderdesk.store import sheets
+from tests.store import contract
+from tests.store.fake_gspread import FakeSpreadsheet
+
+HAND_TYPED = "check_hand_typed_cells_coerced"
+
+
+@pytest.fixture
+def spreadsheet():
+    return FakeSpreadsheet()
+
+
+@pytest.fixture
+def store(spreadsheet):
+    return SheetsStore(spreadsheet)
+
+
+@pytest.mark.parametrize("name", [n for n in dir(contract) if n.startswith("check_") and n != HAND_TYPED])
+def test_contract(store, name):
+    getattr(contract, name)(store)
+
+
+def test_hand_typed_cells_coerced(store, spreadsheet):
+    def write_raw(tab, row):
+        spreadsheet.sheet(tab).values.append([str(row.get(column) or "") for column in TABS[tab]])
+
+    contract.check_hand_typed_cells_coerced(store, write_raw)
+
+
+def test_header_row_matches_schema(store, spreadsheet):
+    store.ensure_tabs()
+    assert spreadsheet.sheet("Orders").values[0] == TABS["Orders"]
+
+
+def test_ensure_tabs_fills_in_an_empty_existing_tab(store, spreadsheet):
+    spreadsheet.add_worksheet("Orders", 100, 12)  # a blank tab someone created by hand
+    store.ensure_tabs()
+    assert spreadsheet.sheet("Orders").values[0] == TABS["Orders"]
+
+
+def test_cache_is_used_within_30s(store, spreadsheet):
+    store.ensure_tabs()
+    store.read("Orders")
+    store.read("Orders")
+    assert spreadsheet.sheet("Orders").reads == 1
+
+
+def test_cache_expires_after_30s(store, spreadsheet, monkeypatch):
+    store.ensure_tabs()
+    now = [1000.0]
+    monkeypatch.setattr(sheets.time, "monotonic", lambda: now[0])
+    store.read("Orders")
+    now[0] += 31
+    store.read("Orders")
+    assert spreadsheet.sheet("Orders").reads == 2
+
+
+def test_write_and_refresh_clear_the_cache(store, spreadsheet):
+    store.ensure_tabs()
+    store.read("Orders")
+    store.append("Orders", [{"order_id": "HM-1001"}])
+    assert [r["order_id"] for r in store.read("Orders")] == ["HM-1001"]  # not the stale empty list
+    spreadsheet.sheet("Orders").values.append(["HM-1002"])  # hand edit
+    assert len(store.read("Orders")) == 1  # still cached
+    store.refresh()
+    assert len(store.read("Orders")) == 2
+
+
+def test_update_reads_fresh_values(store, spreadsheet):
+    store.ensure_tabs()
+    store.append("Orders", [{"order_id": "HM-1001", "status": "Enquiry"}])
+    assert store.read("Orders")[0]["status"] == "Enquiry"  # fills the cache
+    # Someone edits the Sheet behind the store's back, inside the 30 seconds.
+    status_column = TABS["Orders"].index("status")
+    spreadsheet.sheet("Orders").values[1][status_column] = "Quoted"
+    with pytest.raises(StaleWrite) as caught:
+        store.update("Orders", {"order_id": "HM-1001"}, {"status": "Paid"}, expect={"status": "Enquiry"})
+    assert caught.value.actual == "Quoted"
+    assert spreadsheet.sheet("Orders").values[1][status_column] == "Quoted"
+
+
+def test_update_writes_only_the_changed_cells(store, spreadsheet):
+    store.ensure_tabs()
+    store.append("Orders", [{"order_id": "HM-1001", "status": "Enquiry", "delivery_postcode": "SW1A 1AA"}])
+    postcode = TABS["Orders"].index("delivery_postcode")
+    spreadsheet.sheet("Orders").values[1][postcode + 1 :] = ["=1+1"] * (len(TABS["Orders"]) - postcode - 1)
+    store.update("Orders", {"order_id": "HM-1001"}, {"status": "Quoted"})
+    line = spreadsheet.sheet("Orders").values[1]
+    assert line[TABS["Orders"].index("status")] == "Quoted"
+    assert line[postcode + 1 :] == ["=1+1"] * (len(TABS["Orders"]) - postcode - 1)  # untouched
+
+
+def test_update_works_past_column_z(store, spreadsheet):
+    store.ensure_tabs()
+    store.append("Suggestions", [{"suggestion_id": "S-00001"}])
+    last = TABS["Suggestions"][-1]
+    store.update("Suggestions", {"suggestion_id": "S-00001"}, {last: "x"})
+    assert store.read("Suggestions")[0][last] == "x"
+
+
+def test_get_store_sheets_calls_connect(monkeypatch):
+    sentinel = object()
+    monkeypatch.setattr(SheetsStore, "connect", classmethod(lambda cls, settings: sentinel))
+    assert get_store(Settings(store="sheets")) is sentinel
