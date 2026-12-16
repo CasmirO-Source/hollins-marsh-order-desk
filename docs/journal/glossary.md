@@ -16,6 +16,8 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **CLAUDE.md:** a file of project rules that Claude Code reads automatically at the start of every session.
 - **Code review:** someone (or an agent) other than the author checking the code for mistakes before it's accepted.
 - **Coerce (`coerce_row`):** tidy a loosely typed value into the type the code expects, for example `"600 "` into the number 600 or `"Yes"` into `"yes"`.
+- **Commission:** the share of an order's value paid to a trade partner who referred it; here, the partner's rate times the net value of invoices paid that month.
+- **Decimal (exact decimal maths):** Python's way of doing money sums exactly, so 0.1 + 0.2 is exactly 0.3. Ordinary floating-point numbers can be off by a tiny fraction.
 - **Depth tiers:** a ranking of features by how much polish they get, so the most important ones are protected if time runs short.
 - **Design spec:** a written description of what will be built and why, agreed before coding.
 - **Domain modelling:** working out the real-world things the software deals with (orders, items, customers) and the words for them.
@@ -23,6 +25,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Evaluation / golden set:** a set of example messages with hand-written correct answers. The app's AI is run over them and scored, to show how often it gets things right.
 - **Faking / mocking:** in a test, swapping a real outside service (like Claude or Google) for a stand-in that returns ready-made answers, so the test is fast, free and gives the same result every time.
 - **First-fit packing:** a simple rule for loading vans: take the biggest item and put it in the first van with room, then repeat.
+- **Floating-point number (float):** the computer's usual way of storing numbers with a decimal point. Fast, but slightly inexact, so it isn't used for money.
 - **Formula injection:** when text typed by an outsider (for example a customer message starting with "=") is treated by a spreadsheet as a formula and run. Writing values "RAW" prevents it.
 - **Git / repository (repo):** a tool that records every change to the project's files; the repo is the project folder it tracks.
 - **Git branch:** a separate line of work in git. Changes on the branch (`build/order-desk`) don't touch the original (`master`) until you choose to merge them.
@@ -39,6 +42,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Model (Claude model):** the specific version of Claude used, here `claude-opus-5-5`.
 - **NaN / inf:** "not a number" and "infinity", special values Python accepts as numbers when it reads the text "nan" or "inf". They are never real measurements or prices.
 - **Nearest-neighbour route:** a simple route rule: from where you are, go to the closest stop not yet visited.
+- **Net / VAT / gross:** net is the price before tax; VAT is the 20% UK sales tax added on top; the total including VAT is sometimes called gross.
 - **OBS:** free screen-recording software, used to record the video with the screen on top and your face at the bottom.
 - **openpyxl:** a Python library for reading and writing Excel (`.xlsx`) files.
 - **Prompt caching:** a Claude API feature that remembers the unchanging start of a request (instructions, catalogue) so repeated calls are cheaper and faster.

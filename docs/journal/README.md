@@ -33,6 +33,7 @@ The scribe agent keeps it. It is built from the storyboard (`docs/board.md`), th
 | 10 | 2026-12-16 | [Task 2: how the app reads and writes data](10-task2-store-and-local-copy.md) |
 | 11 | 2026-12-17 | [Task 3: connecting to the real Google Sheet](11-task3-real-google-sheet.md) |
 | 12 | 2026-12-17 | [Task 4: the catalogue and the fact-checking rules](12-task4-catalogue-and-fact-checks.md) |
+| 13 | 2026-12-17 | [Task 5: quotes, VAT and partner commissions](13-task5-quotes-vat-commissions.md) |
 
 ## Other pages
 

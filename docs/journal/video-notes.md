@@ -14,6 +14,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Shares the Sheet safely: only touches the cells it changes, copes with moved columns, and a customer's "=" can't become a formula. (11)
 - Rules check the facts: every AI suggestion is checked against the catalogue and must quote the customer's real words; measurements are converted by code, and unclear ones go to a person. (12)
 - Be open about limits: "120 wide" is read as cm by design; "250 deep" in mm gets flagged for a person. Safe, not perfect. (12)
+- "No AI touches the money": quotes are calculated from the price list, invoices use the same lines so they always match, and commissions come from paid invoices. A hand-edited total that's off by more than £1 blocks the invoice and shows both figures. (13)
 - What I made: Order Desk (fill in once built).
 
 ## 2. How you worked: tools, steps, choices
@@ -30,6 +31,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - One Store, two backends: Google Sheet for real, a local Excel copy for tests and as a demo fallback, so tests need no internet. (10)
 - Small review notes weren't ignored: a weak test was scheduled for fixing in the next task. (10)
 - Tests use a fake Google Sheet in memory. The builder flagged two risks itself, and the reviewer caught a bug that could have undone a colleague's edit; fixed with a test that proves it. (11)
+- The reviewer caught that a typo ("Vanty unit") slipped through as "bespoke price" instead of being flagged as bad data. (13)
 
 ## 3. What you'd do next with Sam, given another week
 
