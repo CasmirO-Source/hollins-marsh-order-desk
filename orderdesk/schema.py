@@ -4,6 +4,8 @@ Every other module imports names from here, so a column is spelled in exactly
 one place. The Sheet itself is the database; this file is its blueprint.
 """
 
+import math
+
 TABS = {
     "Orders": ["order_id", "customer_id", "partner_id", "created", "status", "project_name", "delivery_postcode", "target_delivery_week", "fitting", "quote_total_inc_vat", "deposit_paid", "notes"],
     "OrderItems": ["order_id", "item_no", "product", "width_mm", "depth_mm", "height_mm", "paint_colour", "stone_top", "basin", "taps", "waste", "handles", "notes"],
@@ -81,6 +83,8 @@ def _number(value, as_int):
         number = float(text)
     except ValueError:
         return text  # keep what the human typed so it can be fixed, not lost
+    if not math.isfinite(number):
+        return text  # "nan" / "inf" parse as floats but are never real quantities
     if as_int:
         return int(number) if number == int(number) else number
     return number

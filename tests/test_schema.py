@@ -39,3 +39,9 @@ def test_coerce_fills_missing_columns():
     assert row["product"] == ""
     assert row["width_mm"] is None
     assert list(row) == schema.TABS["OrderItems"]
+
+
+def test_coerce_never_raises_on_nan_or_inf():
+    for bad in ("nan", "inf", "-inf", "Infinity"):
+        assert coerce_row("OrderItems", {"width_mm": bad})["width_mm"] == bad
+        assert coerce_row("Catalogue", {"price_ex_vat": bad})["price_ex_vat"] == bad
