@@ -8,3 +8,4 @@ credentials/
 .DS_Store
 evals/results/*.raw.json
 .superpowers/
+data/orderdesk.xlsx
