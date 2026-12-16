@@ -7,6 +7,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **API (Application Programming Interface):** a way for one program to talk to another. The Claude API lets our app send text to Claude and get an answer back.
 - **API key:** a secret password-like string that lets a program use an API. Kept in `.env`, never shared or committed.
 - **Brainstorming skill (superpowers:brainstorming):** a Claude Code skill that turns a rough idea into a design by asking questions one at a time and comparing approaches.
+- **Build plan:** the list of small, numbered build tasks written from the design, each with its files, names and tests.
 - **Cache:** a short-term saved copy of data so it doesn't have to be fetched again straight away. The app keeps Sheet data for about 30 seconds.
 - **Catalogue check:** a fixed-rule check that a value the AI found (a paint colour, a basin) is something the company actually sells.
 - **Claude API skill (claude-api):** a Claude Code skill with up-to-date facts on Claude models and the Anthropic SDK, used to avoid guessing model names or methods.
@@ -18,13 +19,16 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Domain modelling:** working out the real-world things the software deals with (orders, items, customers) and the words for them.
 - **`.env` file:** a private file of settings and secrets on your machine, ignored by git.
 - **Evaluation / golden set:** a set of example messages with hand-written correct answers. The app's AI is run over them and scored, to show how often it gets things right.
+- **Faking / mocking:** in a test, swapping a real outside service (like Claude or Google) for a stand-in that returns ready-made answers, so the test is fast, free and gives the same result every time.
 - **First-fit packing:** a simple rule for loading vans: take the biggest item and put it in the first van with room, then repeat.
 - **Git / repository (repo):** a tool that records every change to the project's files; the repo is the project folder it tracks.
+- **Git branch:** a separate line of work in git. Changes on the branch (`build/order-desk`) don't touch the original (`master`) until you choose to merge them.
 - **.gitignore:** a list of files git must never track, such as secrets.
 - **Google Apps Script:** Google's JavaScript for adding menus and buttons inside Google Sheets.
 - **Google service account:** a robot Google account the app uses to read and write the Sheet, so it doesn't need your personal login. Its key is a JSON file kept out of git.
 - **gspread:** a Python library for reading and writing Google Sheets.
 - **Lead agent:** the main agent that plans, assigns tasks, answers questions and keeps the wiki.
+- **Ledger (progress ledger):** the lead's running list of which build tasks are done, so work can pick up where it left off instead of being redone.
 - **LLM (large language model):** the kind of AI behind Claude, trained on text to read and write language.
 - **LLM Wiki:** Andrej Karpathy's idea of giving an AI agent a small set of linked notes pages it maintains itself, as long-term memory.
 - **Model (Claude model):** the specific version of Claude used, here `claude-opus-5-5`.
@@ -34,12 +38,14 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Pydantic:** a Python library for describing the exact shape of data; used to define what fields the AI must return.
 - **Python:** the programming language the app is written in.
 - **SDK (Software Development Kit):** a ready-made library for using an API; here the `anthropic` Python package.
+- **Smoke test:** a quick real-world run (here, real Claude on a few messages) to check nothing is obviously broken.
 - **Storyboard:** `docs/board.md`, the shared page where agents post what they did and hand over to each other.
 - **Streamlit:** a Python library that turns a Python script into a simple web app with buttons, tables and forms.
 - **Structured output:** asking the AI to reply in a fixed format (named fields) rather than free text, so the app can check every field.
 - **Sub-agent:** a helper agent started by the lead for one task, with a fresh, empty memory.
+- **Subagent-driven development:** a way of building where, for each task, a fresh implementer agent builds it and a fresh reviewer agent checks it, with fixes until it passes.
 - **Superpowers:** a collection of Claude Code skills for a disciplined workflow (brainstorming, planning, test-driven development, review).
-- **Test-driven development (TDD):** writing a failing test first, then the code to make it pass, so every rule is proven to work.
+- **Test-driven development (TDD), test-first:** writing a failing test first, then the code to make it pass, so every rule is proven to work.
 - **Trust rule:** this project's core principle: AI reads and drafts, fixed rules do the maths, a person approves.
 - **Verification:** running the tests and checks and looking at the result before claiming something works.
 - **Wiki:** here, `docs/wiki/`, the lead agent's long-term notes: index, overview, decisions, open questions and log.

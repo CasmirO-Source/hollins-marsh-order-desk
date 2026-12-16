@@ -28,6 +28,7 @@ The scribe agent keeps it. It is built from the storyboard (`docs/board.md`), th
 | 05 | 2026-12-16 | [Writing the design](05-writing-the-design.md) |
 | 06 | 2026-12-16 | [Independent design review](06-design-review.md) |
 | 07 | 2026-12-16 | [Adding the storyboard and the scribe](07-storyboard-and-scribe.md) |
+| 08 | 2026-12-16 | [Writing the build plan and starting the build](08-build-plan-and-start.md) |
 
 ## Other pages
 
