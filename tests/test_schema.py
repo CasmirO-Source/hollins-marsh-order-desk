@@ -1,0 +1,41 @@
+from orderdesk import schema
+from orderdesk.schema import coerce_row
+
+
+def test_every_key_is_a_column():
+    for tab, key in schema.KEYS.items():
+        for col in key:
+            assert col in schema.TABS[tab], f"{tab} key {col} is not a column"
+    assert set(schema.KEYS) == set(schema.TABS)
+
+
+def test_required_fields_exclude_handles():
+    assert "handles" not in schema.REQUIRED_FIELDS
+    assert set(schema.REQUIRED_FIELDS) == set(schema.ITEM_FIELDS) - {"handles"}
+
+
+def test_coerce_numbers_from_text():
+    assert coerce_row("OrderItems", {"width_mm": "600 "})["width_mm"] == 600
+    assert coerce_row("OrderItems", {"width_mm": "600.0"})["width_mm"] == 600
+    assert coerce_row("OrderItems", {"width_mm": 600.0})["width_mm"] == 600
+    assert coerce_row("OrderItems", {"width_mm": ""})["width_mm"] is None
+    assert coerce_row("OrderItems", {"width_mm": "abc"})["width_mm"] == "abc"
+    assert coerce_row("Catalogue", {"price_ex_vat": "12.5"})["price_ex_vat"] == 12.5
+
+
+def test_coerce_yes_no():
+    assert coerce_row("Invoices", {"paid": "Yes"})["paid"] == "yes"
+    assert coerce_row("Invoices", {"paid": "y"})["paid"] == "yes"
+    assert coerce_row("Invoices", {"paid": True})["paid"] == "yes"
+    assert coerce_row("Invoices", {"paid": "No"})["paid"] == "no"
+    assert coerce_row("Invoices", {"paid": False})["paid"] == "no"
+    assert coerce_row("Inbox", {"processed": "YES"})["processed"] == "yes"
+    assert coerce_row("Inbox", {"processed": " error "})["processed"] == "error"
+
+
+def test_coerce_fills_missing_columns():
+    row = coerce_row("OrderItems", {"order_id": " HM-1 "})
+    assert row["order_id"] == "HM-1"
+    assert row["product"] == ""
+    assert row["width_mm"] is None
+    assert list(row) == schema.TABS["OrderItems"]
