@@ -111,16 +111,19 @@ def render_catalogue(catalogue: Catalogue) -> str:
 
 
 def render_order(order: dict, items: list[dict]) -> str:
-    """Show an order and its items as plain text. Blank cells say '(not set)'."""
+    """Show an order and its items inside an <order> tag. Blank cells say '(not set)'.
+
+    Notes and names are typed by people (sometimes copied from customers), so they
+    are escaped like message bodies: nobody can close the tag and add fake text."""
     lines = [f"{key}: {_show(value)}" for key, value in order.items()]
     if not items:
         lines.append("(no items yet)")
     for item in items:
-        lines.append(f"Item {item.get('item_no')}:")
+        lines.append(f"Item {escape_text(item.get('item_no'))}:")
         for key, value in item.items():
             if key not in ("order_id", "item_no"):
                 lines.append(f"  {key}: {_show(value)}")
-    return "\n".join(lines)
+    return "<order>\n" + "\n".join(lines) + "\n</order>"
 
 
 def render_messages(messages: list[dict]) -> str:
@@ -129,10 +132,16 @@ def render_messages(messages: list[dict]) -> str:
     blocks = []
     for message in messages:
         tag = f'<message id="{escape(str(message["message_id"]))}" channel="{escape(str(message["channel"]))}" received="{escape(str(message["received_at"]))}">'
-        body = str(message["body"]).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        body = escape_text(message["body"])
         blocks.append(f"{tag}\n{body}\n</message>")
     return "\n\n".join(blocks)
 
 
+def escape_text(value: object) -> str:
+    """Turn &, < and > into &amp; &lt; &gt; so text from the Sheet or a customer
+    can never open or close one of our tags."""
+    return str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _show(value: object) -> str:
-    return "(not set)" if value is None or str(value).strip() == "" else str(value)
+    return "(not set)" if value is None or str(value).strip() == "" else escape_text(value)
