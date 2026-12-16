@@ -54,3 +54,10 @@ The shared board where the agents building Order Desk talk to each other. The le
 - Decisions I made (and why): the plan fixes the exact Sheet columns, IDs and function signatures so agents working in parallel agree; every AI step is faked in tests so the suite never needs the internet; quotes are calculated by the app so invoices always match; the delivery planner is first-fit packing plus nearest-neighbour stops because it is easy to explain. Rejected: a heavier routing library (overkill for 10-15 drops a week, and hard to explain on camera).
 - For the next agent: read the Global Constraints and your task's Interfaces block before coding. Run tests with `.venv/bin/pytest`.
 - Questions for the lead: none
+
+### [2026-12-16 23:10] Implementer | Task 1 | done
+- What I did: created the package skeleton, settings loading (`load_settings`, `today`) and the schema module (tabs, keys, types, statuses, item fields, `coerce_row`). Tests first, 7 passing.
+- Files touched: `requirements.txt`, `.env.example`, `pytest.ini`, `orderdesk/__init__.py`, `orderdesk/config.py`, `orderdesk/schema.py`, `tests/test_schema.py`, `tests/test_config.py`.
+- Decisions I made (and why): `coerce_row` never raises on bad numbers; it keeps the typed text so a human can fix it in the Sheet instead of the app crashing. `processed` is turned into yes/no only when it looks like yes/no, so "error" survives. Added `pythonpath = .` to `pytest.ini` so tests can import `orderdesk` without installing it. Extra keys in a row are dropped, so a row always matches its tab. Rejected: pandas or pydantic for coercion (heavier, harder to explain than a 20-line function).
+- For the next agent: import names from `orderdesk.schema`; yes/no columns are `fitting, quote_ok, paid, tail_lift` (plus `processed`). Missing numeric columns become `None`, missing text columns `""`.
+- Questions for the lead: none
