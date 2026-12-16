@@ -47,7 +47,9 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Python:** the programming language the app is written in.
 - **Rate limit:** a cap on how many requests an app may send to a service (like Google Sheets) in a given time.
 - **RAW (write mode):** a Google Sheets setting that stores exactly the value sent, without turning it into a formula, date or number.
+- **Regex (regular expression):** a compact pattern for matching text, used here to spot a number and a unit like "60cm" or "24 inches".
 - **requirements.txt:** the list of Python packages (and versions) the project needs, so anyone can install the same set.
+- **Round half up:** rounding where .5 always goes up (609.6 to 610, 2.5 to 3). Python's built-in round() sends .5 to the nearest even number instead, so the app uses its own rule.
 - **Schema:** the written-down structure of the data: every Sheet tab, its columns and their types, kept in one file (`orderdesk/schema.py`) so all parts of the app agree.
 - **SDK (Software Development Kit):** a ready-made library for using an API; here the `anthropic` Python package.
 - **Smoke test:** a quick real-world run (here, real Claude on a few messages) to check nothing is obviously broken.
@@ -61,4 +63,5 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Test-driven development (TDD), test-first:** writing a failing test first, then the code to make it pass, so every rule is proven to work.
 - **Trust rule:** this project's core principle: AI reads and drafts, fixed rules do the maths, a person approves.
 - **Verification:** running the tests and checks and looking at the result before claiming something works.
+- **Width band:** a price bracket by width (up to 600 mm, 601 to 900, and so on up to 1800 mm). Each product has one base price per band.
 - **Wiki:** here, `docs/wiki/`, the lead agent's long-term notes: index, overview, decisions, open questions and log.

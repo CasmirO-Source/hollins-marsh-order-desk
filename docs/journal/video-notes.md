@@ -12,6 +12,8 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - The app re-reads a cell before changing it, so it never overwrites a colleague's hand edit in the Sheet. (10)
 - Orders keep short, readable IDs like HM-1043 that staff can say on the phone. (10)
 - Shares the Sheet safely: only touches the cells it changes, copes with moved columns, and a customer's "=" can't become a formula. (11)
+- Rules check the facts: every AI suggestion is checked against the catalogue and must quote the customer's real words; measurements are converted by code, and unclear ones go to a person. (12)
+- Be open about limits: "120 wide" is read as cm by design; "250 deep" in mm gets flagged for a person. Safe, not perfect. (12)
 - What I made: Order Desk (fill in once built).
 
 ## 2. How you worked: tools, steps, choices
