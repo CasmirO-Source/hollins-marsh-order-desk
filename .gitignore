@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*service-account*.json
+credentials/
+.pytest_cache/
+.DS_Store
+evals/results/*.raw.json
