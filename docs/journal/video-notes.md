@@ -9,6 +9,8 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Kept his team's Google Sheet as the database, because they trust it and are nervous about leaving it. (02, 03)
 - The trust rule answers "no lazy button that makes mistakes": AI reads and drafts, fixed rules do the maths, a person approves, and every suggestion shows the customer's own words. (05)
 - State the assumptions: 12 staff, about 20 orders a week aiming for 40, about £3,800 average order, 3 vans, 6 trade partners, London and the South East. (05)
+- The app re-reads a cell before changing it, so it never overwrites a colleague's hand edit in the Sheet. (10)
+- Orders keep short, readable IDs like HM-1043 that staff can say on the phone. (10)
 - What I made: Order Desk (fill in once built).
 
 ## 2. How you worked: tools, steps, choices
@@ -22,6 +24,8 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - 16 small tasks, each test-first; one agent builds, a separate agent reviews, like a developer and a code reviewer. Tests fake the AI so they're fast and free. (08)
 - Checked the Claude SDK supported what the plan needed before writing it; worked on a git branch so the original stayed safe. (08)
 - Review in action: the reviewer agent caught that a Sheet cell saying "nan" would crash the app; fixed, tested, re-checked. (09)
+- One Store, two backends: Google Sheet for real, a local Excel copy for tests and as a demo fallback, so tests need no internet. (10)
+- Small review notes weren't ignored: a weak test was scheduled for fixing in the next task. (10)
 
 ## 3. What you'd do next with Sam, given another week
 

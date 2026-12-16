@@ -6,6 +6,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Agent (AI agent):** an AI model that can take actions with tools (read files, run commands, write code) to complete a task, not just answer a question.
 - **API (Application Programming Interface):** a way for one program to talk to another. The Claude API lets our app send text to Claude and get an answer back.
 - **API key:** a secret password-like string that lets a program use an API. Kept in `.env`, never shared or committed.
+- **Backend:** the place the data actually lives behind the scenes: here either the Google Sheet or a local Excel file.
 - **Brainstorming skill (superpowers:brainstorming):** a Claude Code skill that turns a rough idea into a design by asking questions one at a time and comparing approaches.
 - **Build plan:** the list of small, numbered build tasks written from the design, each with its files, names and tests.
 - **Cache:** a short-term saved copy of data so it doesn't have to be fetched again straight away. The app keeps Sheet data for about 30 seconds.
@@ -28,6 +29,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Google Apps Script:** Google's JavaScript for adding menus and buttons inside Google Sheets.
 - **Google service account:** a robot Google account the app uses to read and write the Sheet, so it doesn't need your personal login. Its key is a JSON file kept out of git.
 - **gspread:** a Python library for reading and writing Google Sheets.
+- **Interface:** an agreed list of things a piece of code can do (read, append, update), so other code can use it without knowing how it works inside.
 - **Lead agent:** the main agent that plans, assigns tasks, answers questions and keeps the wiki.
 - **Ledger (progress ledger):** the lead's running list of which build tasks are done, so work can pick up where it left off instead of being redone.
 - **LLM (large language model):** the kind of AI behind Claude, trained on text to read and write language.
@@ -36,6 +38,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **NaN / inf:** "not a number" and "infinity", special values Python accepts as numbers when it reads the text "nan" or "inf". They are never real measurements or prices.
 - **Nearest-neighbour route:** a simple route rule: from where you are, go to the closest stop not yet visited.
 - **OBS:** free screen-recording software, used to record the video with the screen on top and your face at the bottom.
+- **openpyxl:** a Python library for reading and writing Excel (`.xlsx`) files.
 - **Prompt caching:** a Claude API feature that remembers the unchanging start of a request (instructions, catalogue) so repeated calls are cheaper and faster.
 - **Pydantic:** a Python library for describing the exact shape of data; used to define what fields the AI must return.
 - **pytest:** the Python tool that finds and runs the project's tests and reports which pass or fail.
@@ -44,6 +47,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Schema:** the written-down structure of the data: every Sheet tab, its columns and their types, kept in one file (`orderdesk/schema.py`) so all parts of the app agree.
 - **SDK (Software Development Kit):** a ready-made library for using an API; here the `anthropic` Python package.
 - **Smoke test:** a quick real-world run (here, real Claude on a few messages) to check nothing is obviously broken.
+- **Stale write:** trying to change a value that someone else has changed since you last looked. The app spots this and refuses.
 - **Storyboard:** `docs/board.md`, the shared page where agents post what they did and hand over to each other.
 - **Streamlit:** a Python library that turns a Python script into a simple web app with buttons, tables and forms.
 - **Structured output:** asking the AI to reply in a fixed format (named fields) rather than free text, so the app can check every field.
