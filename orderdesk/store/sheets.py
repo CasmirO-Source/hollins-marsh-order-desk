@@ -140,26 +140,21 @@ class SheetsStore(Store):
             row = coerce_row(tab, raw)
             if row_matches_key(tab, row, key):
                 check_expected(tab, row, expect)
-                self._write_changes(tab, header, number, values[number - 1], changes)
+                self._write_changes(tab, header, number, changes)
                 return
         raise RowNotFound(f"{tab}: no row with {key}")
 
-    def _write_changes(self, tab: str, header: list[str], number: int, current_cells: list[str], changes: dict) -> None:
-        """Write one row range covering just the changed columns.
+    def _write_changes(self, tab: str, header: list[str], number: int, changes: dict) -> None:
+        """Write each changed cell with its own single-cell update.
 
-        Why not the whole row: cells we are not changing (formulas, a column
-        someone is typing in right now) are left exactly as they are.
+        Why one call per cell: a range covering several columns would re-send
+        the cells in between using our (possibly seconds-old) copy, turning a
+        formula into plain text or overwriting a hand edit made since we read.
         """
-        if not changes:
-            return
-        positions = [header.index(field) for field in changes]
-        first, last = min(positions), max(positions)
-        cells = [*current_cells, *[""] * (len(header) - len(current_cells))]  # Google trims empty trailing cells
-        block = cells[first : last + 1]
+        sheet = self._worksheet(tab)
         for field, value in changes.items():
-            block[header.index(field) - first] = value
-        range_name = f"{column_letters(first + 1)}{number}:{column_letters(last + 1)}{number}"
-        self._worksheet(tab).update(values=[block], range_name=range_name, value_input_option=WRITE_MODE)
+            cell = f"{column_letters(header.index(field) + 1)}{number}"
+            sheet.update(values=[[value]], range_name=cell, value_input_option=WRITE_MODE)
         self._cache.pop(tab, None)
 
     def replace_all(self, tab: str, rows: list[dict]) -> None:

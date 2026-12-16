@@ -8,6 +8,7 @@ from orderdesk.config import Settings
 from orderdesk.schema import TABS
 from orderdesk.store import SheetsStore, StaleWrite, get_store
 from orderdesk.store import sheets
+from orderdesk.store.sheets import column_letters
 from tests.store import contract
 from tests.store.fake_gspread import FakeSpreadsheet
 
@@ -157,3 +158,19 @@ def test_missing_header_column_gives_clear_error(store, spreadsheet):
         with pytest.raises(ValueError) as caught:
             action()
         assert "Orders" in str(caught.value) and "status" in str(caught.value) and "ensure_tabs" in str(caught.value)
+
+
+def test_non_adjacent_changes_never_touch_cells_in_between(store, spreadsheet):
+    store.ensure_tabs()
+    store.append("Orders", [{"order_id": "HM-1001", "status": "Enquiry", "notes": "old"}])
+    columns = TABS["Orders"]
+    status, notes = columns.index("status"), columns.index("notes")
+    between = next(i for i in range(status + 1, notes))
+    sheet = spreadsheet.sheet("Orders")
+    store.read("Orders")  # the store has now seen the row
+    sheet.values[1][between] = "typed by hand after the read"
+    sheet.update_ranges.clear()
+    store.update("Orders", {"order_id": "HM-1001"}, {"status": "Quoted", "notes": "new"})
+    assert sheet.values[1][between] == "typed by hand after the read"
+    assert sorted(sheet.update_ranges) == sorted([f"{column_letters(status + 1)}2", f"{column_letters(notes + 1)}2"])
+    assert sheet.values[1][status] == "Quoted" and sheet.values[1][notes] == "new"
