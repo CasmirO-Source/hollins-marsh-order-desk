@@ -34,6 +34,9 @@ The scribe agent keeps it. It is built from the storyboard (`docs/board.md`), th
 | 11 | 2026-12-17 | [Task 3: connecting to the real Google Sheet](11-task3-real-google-sheet.md) |
 | 12 | 2026-12-17 | [Task 4: the catalogue and the fact-checking rules](12-task4-catalogue-and-fact-checks.md) |
 | 13 | 2026-12-17 | [Task 5: quotes, VAT and partner commissions](13-task5-quotes-vat-commissions.md) |
+| 14 | 2026-12-17 | [Task 7: how the app talks to Claude](14-task7-talking-to-claude.md) |
+
+Entries follow the order tasks were finished, not task numbers: some tasks run in parallel.
 
 ## Other pages
 

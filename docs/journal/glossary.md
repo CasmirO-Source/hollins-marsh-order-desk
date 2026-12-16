@@ -45,12 +45,15 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Net / VAT / gross:** net is the price before tax; VAT is the 20% UK sales tax added on top; the total including VAT is sometimes called gross.
 - **OBS:** free screen-recording software, used to record the video with the screen on top and your face at the bottom.
 - **openpyxl:** a Python library for reading and writing Excel (`.xlsx`) files.
+- **Prompt / system prompt:** the written instructions sent to Claude. The system prompt is the fixed part that sets the rules; the customer's message goes in separately.
 - **Prompt caching:** a Claude API feature that remembers the unchanging start of a request (instructions, catalogue) so repeated calls are cheaper and faster.
+- **Prompt injection:** text hidden in content the AI reads (such as "ignore previous instructions") that tries to make it do something else. Defended by telling Claude to treat messages as data and wrapping each one in its own tag.
 - **Pydantic:** a Python library for describing the exact shape of data; used to define what fields the AI must return.
 - **pytest:** the Python tool that finds and runs the project's tests and reports which pass or fail.
 - **Python:** the programming language the app is written in.
 - **Rate limit:** a cap on how many requests an app may send to a service (like Google Sheets) in a given time.
 - **RAW (write mode):** a Google Sheets setting that stores exactly the value sent, without turning it into a formula, date or number.
+- **Refusal:** when Claude declines to answer a request. The app treats it as a readable error for that one message.
 - **Regex (regular expression):** a compact pattern for matching text, used here to spot a number and a unit like "60cm" or "24 inches".
 - **requirements.txt:** the list of Python packages (and versions) the project needs, so anyone can install the same set.
 - **Round half up:** rounding where .5 always goes up (609.6 to 610, 2.5 to 3). Python's built-in round() sends .5 to the nearest even number instead, so the app uses its own rule.
@@ -65,7 +68,9 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Subagent-driven development:** a way of building where, for each task, a fresh implementer agent builds it and a fresh reviewer agent checks it, with fixes until it passes.
 - **Superpowers:** a collection of Claude Code skills for a disciplined workflow (brainstorming, planning, test-driven development, review).
 - **Test-driven development (TDD), test-first:** writing a failing test first, then the code to make it pass, so every rule is proven to work.
+- **Token:** the small chunks of text (roughly three-quarters of a word) that Claude reads and writes. API costs are charged per token.
 - **Trust rule:** this project's core principle: AI reads and drafts, fixed rules do the maths, a person approves.
+- **Untrusted input:** any text from outside the business (customer messages, here) that might be wrong or even hostile, so it is checked and never obeyed.
 - **Verification:** running the tests and checks and looking at the result before claiming something works.
 - **Width band:** a price bracket by width (up to 600 mm, 601 to 900, and so on up to 1800 mm). Each product has one base price per band.
 - **Wiki:** here, `docs/wiki/`, the lead agent's long-term notes: index, overview, decisions, open questions and log.

@@ -15,6 +15,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Rules check the facts: every AI suggestion is checked against the catalogue and must quote the customer's real words; measurements are converted by code, and unclear ones go to a person. (12)
 - Be open about limits: "120 wide" is read as cm by design; "250 deep" in mm gets flagged for a person. Safe, not perfect. (12)
 - "No AI touches the money": quotes are calculated from the price list, invoices use the same lines so they always match, and commissions come from paid invoices. A hand-edited total that's off by more than £1 blocks the invoice and shows both figures. (13)
+- "A customer message is something Claude reads, never something it obeys." The app also shows what the AI costs. (14)
 - What I made: Order Desk (fill in once built).
 
 ## 2. How you worked: tools, steps, choices
@@ -32,6 +33,8 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Small review notes weren't ignored: a weak test was scheduled for fixing in the next task. (10)
 - Tests use a fake Google Sheet in memory. The builder flagged two risks itself, and the reviewer caught a bug that could have undone a colleague's edit; fixed with a test that proves it. (11)
 - The reviewer caught that a typo ("Vanty unit") slipped through as "bespoke price" instead of being flagged as bad data. (13)
+- One door to Claude: fixed-shape answers, cached instructions, a cost estimate, and readable errors so one bad message never stops the batch. (14)
+- Best review story: the reviewer found a crash on missing sign-in, no defence against "ignore previous instructions", and messages that could impersonate each other. All fixed with tests. (14)
 
 ## 3. What you'd do next with Sam, given another week
 
