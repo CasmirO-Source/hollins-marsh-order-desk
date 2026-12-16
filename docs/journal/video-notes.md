@@ -21,6 +21,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - A storyboard for agents to hand over, and a scribe keeping this journal. (07)
 - 16 small tasks, each test-first; one agent builds, a separate agent reviews, like a developer and a code reviewer. Tests fake the AI so they're fast and free. (08)
 - Checked the Claude SDK supported what the plan needed before writing it; worked on a git branch so the original stayed safe. (08)
+- Review in action: the reviewer agent caught that a Sheet cell saying "nan" would crash the app; fixed, tested, re-checked. (09)
 
 ## 3. What you'd do next with Sam, given another week
 
