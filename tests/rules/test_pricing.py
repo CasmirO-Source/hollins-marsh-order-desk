@@ -73,6 +73,11 @@ def test_option_not_in_catalogue_is_loud(cat):
         item_lines(make_item(basin="Bowl of soup"), cat)
 
 
+def test_misspelt_product_is_bad_data_not_bespoke(cat):
+    with pytest.raises(ValueError, match="Item 1.*product 'Vanty unit'"):
+        item_lines(make_item(product="Vanty unit"), cat)
+
+
 def test_item_lines_incomplete_item_raises(cat):
     with pytest.raises(IncompleteSpec) as caught:
         item_lines(make_item(basin="", taps=""), cat)

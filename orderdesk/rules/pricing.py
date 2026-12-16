@@ -73,6 +73,7 @@ def _money(amount: Decimal) -> Decimal:
 
 
 def vat_on(net: Decimal) -> Decimal:
+    """VAT at 20% of the net total, rounded half-up once, so net + VAT is the exact total."""
     return _money(net * VAT_RATE)
 
 
@@ -82,6 +83,9 @@ def item_lines(item: dict, catalogue: Catalogue) -> "list[QuoteLine]":
     missing = missing_fields(item)
     if missing:
         raise IncompleteSpec({item_no: missing})
+    if catalogue.find("product", item["product"]) is None:
+        # A misspelt product is bad Sheet data, not a job for the bespoke-price route.
+        raise ValueError(f"Item {item_no}: product {item['product']!r} is not in the catalogue")
     width = int(item["width_mm"])
     entry = catalogue.product_band(item["product"], width)
     if entry is None:
