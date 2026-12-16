@@ -23,19 +23,20 @@ class FakeWorksheet:
         self.title = title
         self.values: list[list[str]] = []
         self.reads = 0  # how many times get_all_values was called
+        self.write_modes: list[str] = []  # value_input_option of every write
 
     def get_all_values(self) -> list[list[str]]:
         self.reads += 1
         return [list(row) for row in self.values]
 
     def append_rows(self, values, value_input_option="RAW") -> None:
-        assert value_input_option == "USER_ENTERED"
+        self.write_modes.append(value_input_option)
         for row in values:
             self.values.append([_to_text(cell) for cell in row])
 
     def update(self, values, range_name, value_input_option="RAW") -> None:
         """Write a block of values at an A1 range such as "B3:D3"."""
-        assert value_input_option == "USER_ENTERED"
+        self.write_modes.append(value_input_option)
         match = re.fullmatch(r"([A-Z]+)(\d+)(?::[A-Z]+\d+)?", range_name)
         assert match, f"fake only understands simple ranges, got {range_name}"
         first_col, first_row = _column_number(match.group(1)), int(match.group(2))

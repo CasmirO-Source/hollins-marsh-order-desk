@@ -15,7 +15,7 @@ from orderdesk.schema import TABS, coerce_row
 from orderdesk.store.base import RowNotFound, Store, check_columns, check_expected, row_matches_key
 
 CACHE_SECONDS = 30
-WRITE_MODE = "USER_ENTERED"  # Sheets treats typed text like a person typing it: "600" becomes a number
+WRITE_MODE = "RAW"  # store exactly what we send: customer text starting with "=" must never become a formula
 
 
 def column_letters(number: int) -> str:
@@ -25,6 +25,22 @@ def column_letters(number: int) -> str:
         number, remainder = divmod(number - 1, 26)
         letters = chr(ord("A") + remainder) + letters
     return letters
+
+
+def header_of(tab: str, values: list[list[str]]) -> list[str]:
+    """The tab's live header row, checked to contain every schema column.
+
+    Why: the team may reorder columns by hand, so we find columns by name, not
+    by their schema position. A missing column is a clear error, not a guess.
+    """
+    header = [name.strip() for name in values[0]] if values else []
+    for column in TABS[tab]:
+        if column not in header:
+            raise ValueError(
+                f"Column '{column}' is missing from the header of tab '{tab}' in the Sheet: "
+                "run ensure_tabs or the seed command, or put the column back"
+            )
+    return header
 
 
 def _is_blank(cells: list) -> bool:
@@ -103,6 +119,7 @@ class SheetsStore(Store):
         self.refresh()
 
     def _as_cells(self, tab: str, row: dict) -> list:
+        """A row as a list in schema order (used only when we write the header ourselves)."""
         return [row.get(column) for column in TABS[tab]]
 
     def append(self, tab: str, rows: list[dict]) -> None:
@@ -110,21 +127,24 @@ class SheetsStore(Store):
             check_columns(tab, row)
         if not rows:
             return
-        self._worksheet(tab).append_rows([self._as_cells(tab, row) for row in rows], value_input_option=WRITE_MODE)
+        header = header_of(tab, self._fetch(tab))  # fresh header: columns may have moved
+        lines = [[row.get(name) for name in header] for row in rows]  # unknown Sheet-only columns stay blank
+        self._worksheet(tab).append_rows(lines, value_input_option=WRITE_MODE)
         self._cache.pop(tab, None)
 
     def update(self, tab: str, key: dict, changes: dict, expect: dict | None = None) -> None:
         check_columns(tab, [*key, *changes, *(expect or {})])
         values = self._fetch(tab)  # always fresh: the cache could hide a hand edit
+        header = header_of(tab, values)
         for number, raw in self._data_rows(values):
             row = coerce_row(tab, raw)
             if row_matches_key(tab, row, key):
                 check_expected(tab, row, expect)
-                self._write_changes(tab, number, values[number - 1], changes)
+                self._write_changes(tab, header, number, values[number - 1], changes)
                 return
         raise RowNotFound(f"{tab}: no row with {key}")
 
-    def _write_changes(self, tab: str, number: int, current_cells: list[str], changes: dict) -> None:
+    def _write_changes(self, tab: str, header: list[str], number: int, current_cells: list[str], changes: dict) -> None:
         """Write one row range covering just the changed columns.
 
         Why not the whole row: cells we are not changing (formulas, a column
@@ -132,13 +152,12 @@ class SheetsStore(Store):
         """
         if not changes:
             return
-        columns = TABS[tab]
-        positions = [columns.index(field) for field in changes]
+        positions = [header.index(field) for field in changes]
         first, last = min(positions), max(positions)
-        cells = [*current_cells, *[""] * (len(columns) - len(current_cells))]  # Google trims empty trailing cells
+        cells = [*current_cells, *[""] * (len(header) - len(current_cells))]  # Google trims empty trailing cells
         block = cells[first : last + 1]
         for field, value in changes.items():
-            block[columns.index(field) - first] = value
+            block[header.index(field) - first] = value
         range_name = f"{column_letters(first + 1)}{number}:{column_letters(last + 1)}{number}"
         self._worksheet(tab).update(values=[block], range_name=range_name, value_input_option=WRITE_MODE)
         self._cache.pop(tab, None)

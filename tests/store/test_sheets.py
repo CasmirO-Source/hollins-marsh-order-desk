@@ -111,3 +111,49 @@ def test_get_store_sheets_calls_connect(monkeypatch):
     sentinel = object()
     monkeypatch.setattr(SheetsStore, "connect", classmethod(lambda cls, settings: sentinel))
     assert get_store(Settings(store="sheets")) is sentinel
+
+
+def test_all_writes_use_raw_so_equals_text_is_never_a_formula(store, spreadsheet):
+    store.ensure_tabs()
+    body = '=HYPERLINK("http://x")'
+    store.append("Inbox", [{"message_id": "M-00001", "body": body}])
+    store.update("Inbox", {"message_id": "M-00001"}, {"subject": "+1 hi"})
+    store.replace_all("Inbox", [{"message_id": "M-00002", "body": body}])
+    row = store.read("Inbox")[0]
+    assert row["body"] == body
+    modes = spreadsheet.sheet("Inbox").write_modes
+    assert len(modes) >= 3 and set(modes) == {"RAW"}
+    assert {m for sheet in spreadsheet.worksheets() for m in sheet.write_modes} == {"RAW"}
+
+
+def _reverse_header(spreadsheet, tab):
+    """Act like a person who dragged the columns into a different order."""
+    sheet = spreadsheet.sheet(tab)
+    sheet.values = [list(reversed(line)) for line in sheet.values]
+
+
+def test_columns_found_by_live_header_after_reordering(store, spreadsheet):
+    store.ensure_tabs()
+    store.append("Orders", [{"order_id": "HM-1001", "status": "Enquiry"}])
+    _reverse_header(spreadsheet, "Orders")
+    store.append("Orders", [{"order_id": "HM-1002", "status": "Quoted", "delivery_postcode": "SW1A 1AA"}])
+    store.update("Orders", {"order_id": "HM-1001"}, {"status": "Paid", "customer_id": "C-0001"}, expect={"status": "Enquiry"})
+    rows = {r["order_id"]: r for r in store.read("Orders")}
+    assert rows["HM-1001"]["status"] == "Paid" and rows["HM-1001"]["customer_id"] == "C-0001"
+    assert rows["HM-1002"]["status"] == "Quoted" and rows["HM-1002"]["delivery_postcode"] == "SW1A 1AA"
+    line = dict(zip(spreadsheet.sheet("Orders").values[0], spreadsheet.sheet("Orders").values[1]))
+    assert line["status"] == "Paid"
+
+
+def test_missing_header_column_gives_clear_error(store, spreadsheet):
+    store.ensure_tabs()
+    sheet = spreadsheet.sheet("Orders")
+    gone = sheet.values[0].index("status")
+    sheet.values[0][gone] = "state"
+    for action in (
+        lambda: store.append("Orders", [{"order_id": "HM-1001"}]),
+        lambda: store.update("Orders", {"order_id": "HM-1001"}, {"fitting": "yes"}),
+    ):
+        with pytest.raises(ValueError) as caught:
+            action()
+        assert "Orders" in str(caught.value) and "status" in str(caught.value) and "ensure_tabs" in str(caught.value)
