@@ -1,7 +1,7 @@
 import anthropic
 import httpx2 as httpx  # the installed SDK uses httpx2
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from orderdesk.ai import client
 from orderdesk.ai.client import AIError, AIRefused, call_structured, set_client
@@ -107,3 +107,35 @@ def test_get_client_without_set_client_builds_real_one(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
     set_client(None)
     assert client.get_client() is not None
+
+
+def test_no_credentials_gives_readable_error_without_network(monkeypatch, tmp_path):
+    """The real SDK raises a TypeError when no key is set: it must become an AIError."""
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))  # no `ant auth login` profile here
+    monkeypatch.setattr(client, "load_dotenv", lambda *a, **k: None)  # ignore any real .env
+    set_client(None)
+    with pytest.raises(AIError, match="ant auth login"):
+        call_structured("s", "u", Tiny, "low")
+
+
+def test_unrelated_type_error_is_not_hidden():
+    set_client(FakeClient(TypeError("a real bug")))
+    with pytest.raises(TypeError):
+        call_structured("s", "u", Tiny, "low")
+
+
+def test_malformed_output_becomes_ai_error():
+    try:
+        Tiny.model_validate({"word": 5})
+    except ValidationError as error:
+        set_client(FakeClient(error))
+    with pytest.raises(AIError, match="could not be read"):
+        call_structured("s", "u", Tiny, "low")
+
+
+def test_other_sdk_errors_become_ai_error():
+    set_client(FakeClient(anthropic.APIError("odd", request=_request(), body=None)))
+    with pytest.raises(AIError):
+        call_structured("s", "u", Tiny, "low")

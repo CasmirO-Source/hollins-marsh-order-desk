@@ -9,7 +9,7 @@ from typing import Literal, TypeVar
 
 import anthropic
 from dotenv import load_dotenv
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 MODEL = "claude-opus-5-5"
 
@@ -25,6 +25,8 @@ USD_PER_M_OUTPUT = 20.0
 USD_PER_M_CACHE_READ = 0.20
 CACHE_WRITE_MULTIPLIER = 1.25  # writing to the cache costs 1.25x normal input
 GBP_PER_USD = 0.79
+
+NO_CREDENTIALS = "Claude credentials missing: run 'ant auth login' or set ANTHROPIC_API_KEY in .env"
 
 _client = None
 
@@ -73,13 +75,23 @@ def call_structured(system: str, user: str, output_model: type[T], effort: Liter
             fallbacks="default",
         )
     except anthropic.AuthenticationError as error:
-        raise AIError("Claude credentials missing: run 'ant auth login' or set ANTHROPIC_API_KEY in .env") from error
+        raise AIError(NO_CREDENTIALS) from error
     except anthropic.APIConnectionError as error:
         raise AIError("Can't reach Claude: check the internet connection") from error
     except anthropic.RateLimitError as error:
         raise AIError(f"Claude is busy (status {error.status_code}): try again in a minute") from error
     except anthropic.APIStatusError as error:
         raise AIError(f"Claude returned an error (status {error.status_code})") from error
+    except anthropic.APIError as error:
+        raise AIError("Claude could not be used just now: try again in a minute") from error
+    except ValidationError as error:
+        # e.g. the reply was cut off or malformed, so it did not fit the output model
+        raise AIError("Claude's reply could not be read") from error
+    except TypeError as error:
+        # With no key at all the SDK fails here, not at start-up, with a TypeError.
+        if "authentication" in str(error).lower():
+            raise AIError(NO_CREDENTIALS) from error
+        raise
 
     _record_usage(response)
 
