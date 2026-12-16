@@ -8,6 +8,11 @@ A take-home task for a junior developer role (Minimal Viable Launch): help Holli
 - Trust rule for the product: AI reads and drafts; fixed rules do anything involving money or quantities; a person approves before anything is written to the Sheet.
 - Never commit secrets. The Claude API key and Google service-account file live in `.env` / a git-ignored file that the candidate fills in.
 
+## Storyboard and build journal
+
+- `docs/board.md` is the storyboard: how agents talk to each other. Every agent reads it before starting a task and appends a post when it finishes, gets stuck or has a question. Never edit someone else's post.
+- `docs/journal/` is the build journal, kept by the scribe agent: one entry per step saying what was done, why, what was rejected, and a line the candidate can say on camera. It is the candidate's reference for explaining the work. Other agents don't write there; they give the scribe good "why" notes on the board.
+
 ## Project wiki
 
 `docs/wiki/` is your long-term memory for this project, following Karpathy's LLM Wiki pattern. You write and maintain it. People read it. The `llm-wiki` skill has the full workflow.

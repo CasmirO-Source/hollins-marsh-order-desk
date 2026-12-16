@@ -6,11 +6,11 @@ A working prototype for Hollins & Marsh that cuts the admin around made-to-measu
 
 ## How it's built
 
-Planned, not yet built: a Python app that reads and writes a real Google Sheet, and uses the Claude API to read customer messages and draft replies. A lead agent plans the work and hands tasks to sub-agents; this wiki is their shared memory. The design spec will live in `docs/superpowers/specs/`.
+Planned, not yet built: a Python/Streamlit app ("Order Desk") that reads and writes the Google Sheet (or a local Excel copy), uses Claude to turn customer messages into suggestions a person approves, and uses plain rules for quotes, invoices, commissions and delivery planning. Design: `docs/superpowers/specs/2026-12-16-hollins-marsh-ops-design.md`. Build plan (16 tasks): `docs/superpowers/plans/2026-12-16-order-desk.md`. A lead agent hands tasks to sub-agents, who talk via the storyboard `docs/board.md`; a scribe keeps the build journal in `docs/journal/`; this wiki is the lead's memory.
 
 ## Current state (2026-12-16)
 
-Project folder and wiki created. Key decisions taken (see [decisions.md](decisions.md)). Design not yet written. No code yet.
+Design written and reviewed; build plan written; storyboard and build journal running. Python virtualenv `.venv/` created with dependencies. No product code yet.
 
 ## Sources
 

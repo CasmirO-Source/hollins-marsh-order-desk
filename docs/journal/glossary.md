@@ -1,0 +1,45 @@
+# Glossary
+
+Plain-English meanings of the technical terms used in this journal. Alphabetical. New terms are added as they come up.
+
+- **Adjustment line:** a one-off line on a quote, such as a discount or a bespoke extra, with a reason and who added it. Used instead of overwriting the total.
+- **Agent (AI agent):** an AI model that can take actions with tools (read files, run commands, write code) to complete a task, not just answer a question.
+- **API (Application Programming Interface):** a way for one program to talk to another. The Claude API lets our app send text to Claude and get an answer back.
+- **API key:** a secret password-like string that lets a program use an API. Kept in `.env`, never shared or committed.
+- **Brainstorming skill (superpowers:brainstorming):** a Claude Code skill that turns a rough idea into a design by asking questions one at a time and comparing approaches.
+- **Cache:** a short-term saved copy of data so it doesn't have to be fetched again straight away. The app keeps Sheet data for about 30 seconds.
+- **Catalogue check:** a fixed-rule check that a value the AI found (a paint colour, a basin) is something the company actually sells.
+- **Claude API skill (claude-api):** a Claude Code skill with up-to-date facts on Claude models and the Anthropic SDK, used to avoid guessing model names or methods.
+- **Claude Code:** Anthropic's coding assistant that works in your project folder; it runs the lead agent and sub-agents.
+- **CLAUDE.md:** a file of project rules that Claude Code reads automatically at the start of every session.
+- **Code review:** someone (or an agent) other than the author checking the code for mistakes before it's accepted.
+- **Depth tiers:** a ranking of features by how much polish they get, so the most important ones are protected if time runs short.
+- **Design spec:** a written description of what will be built and why, agreed before coding.
+- **Domain modelling:** working out the real-world things the software deals with (orders, items, customers) and the words for them.
+- **`.env` file:** a private file of settings and secrets on your machine, ignored by git.
+- **Evaluation / golden set:** a set of example messages with hand-written correct answers. The app's AI is run over them and scored, to show how often it gets things right.
+- **First-fit packing:** a simple rule for loading vans: take the biggest item and put it in the first van with room, then repeat.
+- **Git / repository (repo):** a tool that records every change to the project's files; the repo is the project folder it tracks.
+- **.gitignore:** a list of files git must never track, such as secrets.
+- **Google Apps Script:** Google's JavaScript for adding menus and buttons inside Google Sheets.
+- **Google service account:** a robot Google account the app uses to read and write the Sheet, so it doesn't need your personal login. Its key is a JSON file kept out of git.
+- **gspread:** a Python library for reading and writing Google Sheets.
+- **Lead agent:** the main agent that plans, assigns tasks, answers questions and keeps the wiki.
+- **LLM (large language model):** the kind of AI behind Claude, trained on text to read and write language.
+- **LLM Wiki:** Andrej Karpathy's idea of giving an AI agent a small set of linked notes pages it maintains itself, as long-term memory.
+- **Model (Claude model):** the specific version of Claude used, here `claude-opus-5-5`.
+- **Nearest-neighbour route:** a simple route rule: from where you are, go to the closest stop not yet visited.
+- **OBS:** free screen-recording software, used to record the video with the screen on top and your face at the bottom.
+- **Prompt caching:** a Claude API feature that remembers the unchanging start of a request (instructions, catalogue) so repeated calls are cheaper and faster.
+- **Pydantic:** a Python library for describing the exact shape of data; used to define what fields the AI must return.
+- **Python:** the programming language the app is written in.
+- **SDK (Software Development Kit):** a ready-made library for using an API; here the `anthropic` Python package.
+- **Storyboard:** `docs/board.md`, the shared page where agents post what they did and hand over to each other.
+- **Streamlit:** a Python library that turns a Python script into a simple web app with buttons, tables and forms.
+- **Structured output:** asking the AI to reply in a fixed format (named fields) rather than free text, so the app can check every field.
+- **Sub-agent:** a helper agent started by the lead for one task, with a fresh, empty memory.
+- **Superpowers:** a collection of Claude Code skills for a disciplined workflow (brainstorming, planning, test-driven development, review).
+- **Test-driven development (TDD):** writing a failing test first, then the code to make it pass, so every rule is proven to work.
+- **Trust rule:** this project's core principle: AI reads and drafts, fixed rules do the maths, a person approves.
+- **Verification:** running the tests and checks and looking at the result before claiming something works.
+- **Wiki:** here, `docs/wiki/`, the lead agent's long-term notes: index, overview, decisions, open questions and log.

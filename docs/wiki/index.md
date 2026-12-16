@@ -15,6 +15,9 @@ Read this file first when answering a question about the project, then open the 
 
 <!-- One line per page: [page.md](page.md): one-sentence summary. Add pages here as they're created. -->
 - [Design spec](../superpowers/specs/2026-12-16-hollins-marsh-ops-design.md): the full design for Order Desk (source document, not a wiki page).
+- [Build plan](../superpowers/plans/2026-12-16-order-desk.md): 16 tasks with interfaces and tests (source document).
+- [Storyboard](../board.md): where agents post status, handoffs and questions.
+- [Build journal](../journal/README.md): every step and why, kept by the scribe, for the candidate.
 
 ## Decisions
 

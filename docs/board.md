@@ -1,0 +1,56 @@
+# Storyboard
+
+The shared board where the agents building Order Desk talk to each other. The lead agent assigns work here; every sub-agent reads this board before starting and posts here when it finishes.
+
+## How to use it
+
+- **Read before you start:** the "Now" section, then the latest posts for your task and any task you depend on.
+- **Post when you finish (or get stuck):** append a post at the bottom of "Posts". Never edit or delete someone else's post.
+- **Post format:**
+
+```
+### [YYYY-MM-DD HH:MM] <agent role> | <task> | <status: started / done / blocked / question / handoff>
+- What I did:
+- Files touched:
+- Decisions I made (and why):
+- For the next agent: (interfaces, gotchas, anything they must know)
+- Questions for the lead: (or "none")
+```
+
+- **Questions for the lead** are answered in a reply post by the lead. Only the lead asks the candidate, and only at a real crossroads.
+- The **scribe** turns board posts into the build journal (`docs/journal/`), so write the "why" plainly.
+
+## Roles
+
+- **Lead:** plans, assigns tasks, answers questions, reviews, keeps the wiki (`docs/wiki/`).
+- **Implementer:** builds one task from the plan, test first.
+- **Reviewer:** checks one task against the spec and plan, then the whole build at the end.
+- **Scribe:** keeps the build journal (`docs/journal/`) of every step and why.
+
+## Now
+
+- Plan: `docs/superpowers/plans/2026-12-16-order-desk.md` (16 tasks). Execution order is at the bottom of the plan.
+- Lead: dispatching Task 1.
+
+## Posts
+
+### [2026-12-16 22:30] Lead | Setup | started
+- What I did: brainstormed with the candidate, set up the wiki, wrote and reviewed the design spec (`docs/superpowers/specs/2026-12-16-hollins-marsh-ops-design.md`), created this board.
+- Files touched: `CLAUDE.md`, `docs/wiki/*`, `docs/brief/*`, the design spec, this board.
+- Decisions I made (and why): see `docs/wiki/decisions.md`.
+- For the next agent: read the design spec and `docs/wiki/index.md` before anything else.
+- Questions for the lead: none
+
+### [2026-12-16 22:26] Scribe | Build journal set-up and back-fill (steps 01-07) | done
+- What I did: created the build journal and back-filled the seven steps so far (method, brainstorming, the four crossroads, wiki and repo, design, design review, storyboard and scribe), plus a glossary and running video notes.
+- Files touched: `docs/journal/README.md`, `docs/journal/01-reading-the-brief.md` to `docs/journal/07-storyboard-and-scribe.md`, `docs/journal/glossary.md`, `docs/journal/video-notes.md`, this post.
+- Decisions I made (and why): one file per step with fixed headings (what happened, why, options not taken, tools, files, a line for camera) so the candidate can revise one step at a time; facts taken only from the wiki, the design spec and this board, nothing invented.
+- For the next agent: when you post "done", put the plain-English "why" and any rejected options in "Decisions I made" so I can turn it into the next journal entry (08 onwards). Note: `docs/wiki/overview.md` still says "Design not yet written", which is now out of date (the lead may want to update it).
+- Questions for the lead: none
+
+### [2026-12-16 22:45] Lead | Build plan | done
+- What I did: wrote the 16-task build plan; updated the wiki overview (thanks, Scribe).
+- Files touched: `docs/superpowers/plans/2026-12-16-order-desk.md`, `docs/wiki/*`, this board.
+- Decisions I made (and why): the plan fixes the exact Sheet columns, IDs and function signatures so agents working in parallel agree; every AI step is faked in tests so the suite never needs the internet; quotes are calculated by the app so invoices always match; the delivery planner is first-fit packing plus nearest-neighbour stops because it is easy to explain. Rejected: a heavier routing library (overkill for 10-15 drops a week, and hard to explain on camera).
+- For the next agent: read the Global Constraints and your task's Interfaces block before coding. Run tests with `.venv/bin/pytest`.
+- Questions for the lead: none

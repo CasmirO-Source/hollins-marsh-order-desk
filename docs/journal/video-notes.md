@@ -1,0 +1,27 @@
+# Video notes
+
+The strongest points so far, mapped to the brief's three parts. Video is 10 minutes or less, camera on, presented as if to Sam. Updated after each step.
+
+## 1. The idea: where you started, why, and what you made
+
+- Started from Sam's own words: hours re-reading messages, and 80 emails just to find one order. (entries 02, 05)
+- Covered all seven of his problems, deepest on reading messages and finding an order fast. (02, 05)
+- Kept his team's Google Sheet as the database, because they trust it and are nervous about leaving it. (02, 03)
+- The trust rule answers "no lazy button that makes mistakes": AI reads and drafts, fixed rules do the maths, a person approves, and every suggestion shows the customer's own words. (05)
+- State the assumptions: 12 staff, about 20 orders a week aiming for 40, about £3,800 average order, 3 vans, 6 trade partners, London and the South East. (05)
+- What I made: Order Desk (fill in once built).
+
+## 2. How you worked: tools, steps, choices
+
+- Picked a method before coding: brainstorm, design, plan, build test-first, review. Started Wednesday, not Friday. (01)
+- A lead AI agent with a wiki as its memory, handing tasks to sub-agents; I only stepped in at four crossroads. (02, 03, 04)
+- Python because I can explain it; a live Claude key and a real Sheet so it's the real thing. (03)
+- Rejected an Apps Script add-on and a move to a new database, and said why. (05)
+- An independent reviewer agent found four gaps before any code was written. (06)
+- A storyboard for agents to hand over, and a scribe keeping this journal. (07)
+
+## 3. What you'd do next with Sam, given another week
+
+- Connect real channels (Gmail, WhatsApp Business, Instagram) to feed the Inbox tab. (05)
+- Later, if ever: move off the Sheet to a proper database, only if the team wants to. (05)
+- (More to add once the build is done.)

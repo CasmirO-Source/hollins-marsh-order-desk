@@ -19,3 +19,7 @@ Design spec written at `docs/superpowers/specs/2026-12-16-hollins-marsh-ops-desi
 ## [2026-12-16] decision | Design review answered
 
 A reviewer agent raised four gaps: where quote totals come from, whether approvals can create records, concurrent Sheet edits, and eval data leakage. All four settled as lead-agent calls and written into the design spec; see decisions.md.
+
+## [2026-12-16] task | Build plan, storyboard and journal
+
+Build plan written (`docs/superpowers/plans/2026-12-16-order-desk.md`, 16 tasks, subagent-driven). The candidate asked for a scribe agent documenting every step and a storyboard for agents to communicate: added `docs/board.md` and `docs/journal/` (scribe back-filled steps 01-07). Verified anthropic SDK 2.22 `beta.messages.parse` supports `output_format`, `output_config`, `betas`, `fallbacks`.
