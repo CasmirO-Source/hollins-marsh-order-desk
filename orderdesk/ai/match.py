@@ -37,10 +37,14 @@ def normalise_sender(sender: str) -> str:
 def _normalise_phone(text: str) -> str:
     """Digits only, with the UK country code 44 turned back into a leading 0."""
     digits = re.sub(r"\D", "", text)
+    if digits.startswith("00"):
+        digits = digits[2:]  # "0044 7700...": 00 is how "+" is dialled from abroad
     if digits.startswith("44"):
         digits = "0" + digits[2:]
     if digits.startswith("00"):
         digits = digits[1:]  # "+44 (0)7700..." leaves a doubled 0
+    if len(digits) == 10 and digits.startswith("7"):
+        digits = "0" + digits  # "7700900123": a mobile typed without its leading 0
     return digits
 
 
@@ -142,6 +146,10 @@ def _check_answer(answer: MatchResult, known: list[dict], candidates: list[dict]
     if decision == "existing_order" and order_id not in candidate_customer:
         reason = f"Claude picked an order that is not one of the candidates ({order_id or 'none given'}). {reason}"
         decision, confidence = "unsure", "low"
+    elif decision == "existing_order" and confidence == "low":
+        # A low-confidence match is only a guess, so a person picks the order (spec 6.5.1).
+        reason = f"Claude thinks it may be {order_id}, but isn't sure. {reason}"
+        decision = "unsure"
     if decision != "existing_order":
         order_id = None  # only a confirmed match carries an order
 

@@ -45,6 +45,8 @@ def order_ids_in(text: str) -> set[str]:
     ("447700900123", "07700900123"),
     ("07700-900-123", "07700900123"),
     ("+44 (0)7700 900123", "07700900123"),
+    ("0044 7700 900123", "07700900123"),  # dialled from abroad with 00 instead of +
+    ("7700900123", "07700900123"),  # a mobile typed without its leading 0
     ("@Sam.Builds", "sam.builds"),
     ("sam.builds", "sam.builds"),
     ("", ""),
@@ -138,6 +140,16 @@ def test_ai_order_outside_candidates_becomes_unsure():
     assert result.confidence == "low"
     assert result.order_id is None
     assert "HM-1001" in result.reason
+
+
+def test_a_low_confidence_match_goes_to_a_person():
+    """Spec 6.5.1: Claude's guess is only a guess, so a person picks the order."""
+    claude_says("existing_order", order_id="HM-1003", customer_id="C-0002", confidence="low",
+                reason="Mentions a bathroom")
+    result = match_message(message("stranger@example.org"), CUSTOMERS, ORDERS)
+    assert result.decision == "unsure"
+    assert result.order_id is None
+    assert "HM-1003" in result.reason and "Mentions a bathroom" in result.reason
 
 
 def test_existing_order_without_an_id_becomes_unsure():
