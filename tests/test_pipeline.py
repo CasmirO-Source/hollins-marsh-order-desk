@@ -233,6 +233,28 @@ def test_unexpected_problem_in_one_message_does_not_stop_the_batch(store, monkey
     assert one(store, "Inbox", message_id="M-00002")["processed"] == "yes"
 
 
+def test_batch_carries_on_when_even_the_error_mark_cannot_be_saved(store, monkeypatch):
+    """Google's rate limit can refuse the write that marks a message "error" too.
+    That second failure must not stop the rest of the batch."""
+    store.append("Inbox", [inbox_row("M-00002", body="Hague Blue please", received_at="2026-12-16 10:00")])
+    real_update = store.update
+
+    def update(tab, key, changes, expect=None):
+        if tab == "Inbox" and key == {"message_id": "M-00001"}:
+            raise RuntimeError("429 quota exceeded")
+        return real_update(tab, key, changes, expect)
+
+    monkeypatch.setattr(store, "update", update)
+    claude_answers(extracted([finding("paint_colour", "Hague Blue", "Hague Blue please")]), draft())
+
+    outcomes = process_new_messages(store)
+
+    assert [outcome.decision for outcome in outcomes] == ["error", "existing_order"]
+    assert "429 quota exceeded" in outcomes[0].error
+    assert one(store, "Inbox", message_id="M-00001")["processed"] == "no"  # left to try again
+    assert one(store, "Inbox", message_id="M-00002")["processed"] == "yes"
+
+
 def test_draft_failure_keeps_suggestions(store):
     claude_answers(extracted([finding("paint_colour", "Hague Blue", "Hague Blue please")]), AIError("Claude returned an empty draft"))
     outcome = process_message(store, "M-00001")

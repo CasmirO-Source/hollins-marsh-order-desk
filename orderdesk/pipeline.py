@@ -84,7 +84,12 @@ def _process_safely(store: Store, message_id: str) -> ProcessOutcome:
         return process_message(store, message_id)
     except Exception as error:
         note = f"Unexpected problem: {error}"
-        _update_message(store, message_id, {"processed": "error", "note": note})
+        try:
+            _update_message(store, message_id, {"processed": "error", "note": note})
+        except Exception as mark_error:
+            # Marking it failed too (say, Google's rate limit). The message stays
+            # unprocessed, so it is simply tried again on the next run.
+            note += f" (could not mark it in the Sheet either: {mark_error})"
         return ProcessOutcome(message_id, "error", None, 0, None, note)
 
 

@@ -59,7 +59,10 @@ class SheetsStore(Store):
         """Open the real Sheet. The only place that talks to Google to log in."""
         if not settings.sheet_id:
             raise ValueError("SHEET_ID is not set: add the Sheet's ID to .env")
-        client = gspread.service_account(filename=settings.service_account_file)
+        # BackOffHTTPClient waits and retries when Google says "too many requests"
+        # (429) or times out (408), instead of crashing the page mid-batch.
+        client = gspread.service_account(filename=settings.service_account_file,
+                                         http_client=gspread.BackOffHTTPClient)
         return cls(client.open_by_key(settings.sheet_id))
 
     # --- finding and reading tabs -------------------------------------------

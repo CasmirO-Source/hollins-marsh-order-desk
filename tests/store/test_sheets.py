@@ -174,3 +174,23 @@ def test_non_adjacent_changes_never_touch_cells_in_between(store, spreadsheet):
     assert sheet.values[1][between] == "typed by hand after the read"
     assert sorted(sheet.update_ranges) == sorted([f"{column_letters(status + 1)}2", f"{column_letters(notes + 1)}2"])
     assert sheet.values[1][status] == "Quoted" and sheet.values[1][notes] == "new"
+
+
+def test_connect_retries_when_google_says_slow_down(monkeypatch):
+    """Google answers 429 (too many requests) when we read too often. gspread's
+    BackOffHTTPClient waits and tries again instead of crashing the page."""
+    seen = {}
+
+    class FakeClient:
+        def open_by_key(self, key):
+            seen["key"] = key
+            return FakeSpreadsheet()
+
+    def fake_service_account(**kwargs):
+        seen.update(kwargs)
+        return FakeClient()
+
+    monkeypatch.setattr(sheets.gspread, "service_account", fake_service_account)
+    store = SheetsStore.connect(Settings(store="sheets", sheet_id="abc", service_account_file="sa.json"))
+    assert isinstance(store, SheetsStore)
+    assert seen == {"filename": "sa.json", "http_client": sheets.gspread.BackOffHTTPClient, "key": "abc"}
