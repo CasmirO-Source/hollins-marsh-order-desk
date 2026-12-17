@@ -28,6 +28,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Extraction:** pulling specific facts (a colour, a width, a change of mind) out of free-written text into named fields.
 - **Faking / mocking:** in a test, swapping a real outside service (like Claude or Google) for a stand-in that returns ready-made answers, so the test is fast, free and gives the same result every time.
 - **First-fit packing:** a simple rule for loading vans: take the biggest item and put it in the first van with room, then repeat.
+- **Fixture:** a fixed, hand-written piece of test or demo data stored in a file, such as the 30 live inbox messages in `data/fixtures/live_inbox.jsonl`.
 - **Floating-point number (float):** the computer's usual way of storing numbers with a decimal point. Fast, but slightly inexact, so it isn't used for money.
 - **Formula injection:** when text typed by an outsider (for example a customer message starting with "=") is treated by a spreadsheet as a formula and run. Writing values "RAW" prevents it.
 - **fpdf2:** a Python library for creating PDF files.
@@ -52,6 +53,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Net / VAT / gross:** net is the price before tax; VAT is the 20% UK sales tax added on top; the total including VAT is sometimes called gross.
 - **Normalise:** put data into one standard form so it can be compared, for example writing every UK phone number as digits starting with 0.
 - **OBS:** free screen-recording software, used to record the video with the screen on top and your face at the bottom.
+- **Ofcom drama numbers:** UK phone numbers (such as 07700 900xxx) reserved for TV, films and examples, so they never ring a real person.
 - **openpyxl:** a Python library for reading and writing Excel (`.xlsx`) files.
 - **Payload:** the maximum weight a van may carry.
 - **Pending suggestion:** something the AI found in a message, saved in the Suggestions tab and waiting for a person to approve, edit or reject it.
@@ -63,6 +65,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Pydantic:** a Python library for describing the exact shape of data; used to define what fields the AI must return.
 - **pytest:** the Python tool that finds and runs the project's tests and reports which pass or fail.
 - **Python:** the programming language the app is written in.
+- **Random seed:** a starting number for a random generator. The same seed always produces the same "random" data, so the demo is identical on every run.
 - **Rate limit:** a cap on how many requests an app may send to a service (like Google Sheets) in a given time.
 - **RAW (write mode):** a Google Sheets setting that stores exactly the value sent, without turning it into a formula, date or number.
 - **Recall:** of the answers that should have been found, the share the AI actually found. High recall means little is missed.
@@ -74,6 +77,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Route optimisation:** software that searches for the best possible route across many stops. Deliberately not used here; simple, explainable rules are enough for this size of business.
 - **Schema:** the written-down structure of the data: every Sheet tab, its columns and their types, kept in one file (`orderdesk/schema.py`) so all parts of the app agree.
 - **SDK (Software Development Kit):** a ready-made library for using an API; here the `anthropic` Python package.
+- **Seed data:** the starting data written into the Sheet so the app has something realistic to work with.
 - **Smoke test:** a quick real-world run (here, real Claude on a few messages) to check nothing is obviously broken.
 - **Stale write:** trying to change a value that someone else has changed since you last looked. The app spots this and refuses.
 - **Storyboard:** `docs/board.md`, the shared page where agents post what they did and hand over to each other.

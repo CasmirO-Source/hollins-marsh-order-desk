@@ -8,7 +8,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Covered all seven of his problems, deepest on reading messages and finding an order fast. (02, 05)
 - Kept his team's Google Sheet as the database, because they trust it and are nervous about leaving it. (02, 03)
 - The trust rule answers "no lazy button that makes mistakes": AI reads and drafts, fixed rules do the maths, a person approves, and every suggestion shows the customer's own words. (05)
-- State the assumptions: 12 staff, about 20 orders a week aiming for 40, about £3,800 average order, 3 vans, 6 trade partners, London and the South East. (05)
+- State the assumptions: 12 staff, about 20 orders a week aiming for 40, about £3,800 average order, 3 vans, 6 trade partners, London and the South East. (05) Note: the invented orders average nearer £4,000 (median) to £4,900 (mean), because some have several units; say "around £4,000" or explain the gap. (20)
 - The app re-reads a cell before changing it, so it never overwrites a colleague's hand edit in the Sheet. (10)
 - Orders keep short, readable IDs like HM-1043 that staff can say on the phone. (10)
 - Shares the Sheet safely: only touches the cells it changes, copes with moved columns, and a customer's "=" can't become a formula. (11)
@@ -22,6 +22,8 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - The heart of it: "Claude never writes to the Sheet. It fills an in-tray; a person empties it." Every approval is logged (who, what, when), urgent messages are flagged, and one bad message never stops the batch. (18)
 - Proof, not promises: measured against 24 hand-labelled messages: right order picked, precision, recall, low confidence when wrong, off-catalogue values caught. **Numbers: to be added after the live run.** (19)
 - Delivery planner: a week's van plan in seconds, using an office manager's rules (space, weight, tail-lift, drivers' days, nearest stop first). Sam can move orders and gets warnings, not errors. (17)
+- Invented but believable data: 60 customers, 80 orders at every stage, message histories in four channels, a 30-message live inbox for the demo. Safe phone numbers and emails, no real brands except the one the brief names. (20)
+- Two planted traps: HM-1015 and HM-1016 are £40 out, so the invoice check catches them on camera. (20)
 - What I made: Order Desk (fill in once built).
 
 ## 2. How you worked: tools, steps, choices
@@ -45,6 +47,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - The reviewer caught that re-printing an old invoice could quietly show new figures. Now it refuses and asks: "an invoice is a legal document". (16)
 - The reviewer found two ways duplicates could creep in (a retry saving suggestions twice, a second customer record for the same new person). Both are now blocked, with tests. (18)
 - The reviewer stopped the eval report printing a meaningless "100%" when there was nothing to measure. Honest counts ("25 of 27") instead. (19)
+- The reviewer read the fake message threads like a customer and caught "the fitters were brilliant" before delivery. Threads now run in the real order, checked by tests. (20)
 - Testing showed the only tail-lift van never got a driver, so the heavy stone-top order could never ship. The driver rule was fixed. (17)
 
 ## 3. What you'd do next with Sam, given another week

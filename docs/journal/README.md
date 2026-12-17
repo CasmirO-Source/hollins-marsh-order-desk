@@ -40,6 +40,7 @@ The scribe agent keeps it. It is built from the storyboard (`docs/board.md`), th
 | 17 | 2026-12-17 | [Task 11: the delivery planner](17-task11-delivery-planner.md) |
 | 18 | 2026-12-17 | [Task 9: the inbox pipeline, the heart of the product](18-task9-inbox-pipeline.md) |
 | 19 | 2026-12-17 | [Task 15: measuring the AI against an answer key](19-task15-measuring-the-ai.md) |
+| 20 | 2026-12-17 | [Task 6: inventing a believable business](20-task6-believable-business.md) |
 
 Entries follow the order tasks were finished, not task numbers: some tasks run in parallel.
 
