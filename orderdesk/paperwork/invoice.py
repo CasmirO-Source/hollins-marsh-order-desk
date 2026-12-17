@@ -7,6 +7,7 @@ from orderdesk.config import today
 from orderdesk.paperwork.pdf import line, line_height, money, new_pdf, safe_text, to_bytes, wrapped_height
 from orderdesk.rules.catalogue import Catalogue
 from orderdesk.rules.pricing import Quote, build_quote, check_invoice_allowed
+from orderdesk.schema import item_sort_key
 from orderdesk.store.base import RowNotFound, Store
 
 ZERO = Decimal("0.00")
@@ -41,8 +42,7 @@ def _load_order(store: Store, order_id: str) -> "tuple[dict, dict, list[dict], l
     if order is None:
         raise RowNotFound(f"Order {order_id} not found")
     customer = next((row for row in store.read("Customers") if row["customer_id"] == order["customer_id"]), {})
-    items = sorted((row for row in store.read("OrderItems") if row["order_id"] == order_id),
-                   key=lambda row: row["item_no"])
+    items = sorted((row for row in store.read("OrderItems") if row["order_id"] == order_id), key=item_sort_key)
     adjustments = [row for row in store.read("OrderAdjustments") if row["order_id"] == order_id]
     return order, customer, items, adjustments
 

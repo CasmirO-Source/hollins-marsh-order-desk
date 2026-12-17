@@ -27,7 +27,6 @@ from orderdesk.ai.schemas import ExtractResult, FieldFinding, NewItem
 from orderdesk.config import today
 from orderdesk.rules.catalogue import Catalogue
 from orderdesk.rules.spec import check_value, field_states, missing_fields, quote_in_message
-from orderdesk.schema import STATUSES
 from orderdesk.store.base import RowNotFound, StaleWrite, Store
 
 RECENT_MESSAGES = 5  # how many earlier messages on the order Claude sees as background
@@ -675,13 +674,6 @@ def suggest_next_status(order: dict, items: list[dict]) -> str | None:
     if order["status"] != "Awaiting customer":
         return "Awaiting customer"
     return None
-
-
-def set_status(store: Store, order_id: str, status: str) -> None:
-    """Change an order's status (a person's decision), refusing anything not on the list."""
-    if status not in STATUSES:
-        raise ValueError(f"Unknown status {status!r}")
-    store.update("Orders", {"order_id": order_id}, {"status": status})
 
 
 # --- Small helpers -------------------------------------------------------------------------

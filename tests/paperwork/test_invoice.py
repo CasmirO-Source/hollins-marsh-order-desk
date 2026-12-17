@@ -78,6 +78,14 @@ def test_quote_is_not_saved_over_a_total_changed_since_the_page_showed_it(store)
     assert _order_row(store)["quote_total_inc_vat"] == 2500
 
 
+def test_items_load_in_number_order_with_a_blank_number_last(store):
+    """A row typed by hand with no item number must not crash the sort (it used to compare None with 1)."""
+    from orderdesk.paperwork.invoice import _load_order
+    store.append("OrderItems", [dict(ITEM, item_no=None), dict(ITEM, item_no=3), dict(ITEM, item_no=2)])
+    _order, _customer, items, _adjustments = _load_order(store, "HM-1001")
+    assert [item["item_no"] for item in items] == [1, 2, 3, None]
+
+
 def test_invoice_numbers_and_row(store):
     store.append("Orders", [_order("HM-1002", deposit_paid=0)])
     store.append("OrderItems", [dict(ITEM, order_id="HM-1002")])

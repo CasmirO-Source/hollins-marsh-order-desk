@@ -21,7 +21,6 @@ from orderdesk.pipeline import (
     process_message,
     process_new_messages,
     reject,
-    set_status,
     suggest_next_status,
 )
 from orderdesk.store import LocalStore
@@ -636,13 +635,6 @@ CABINET = {"order_id": "HM-1001", "item_no": 2, "product": "Mirror Cabinet", "wi
 ])
 def test_suggest_next_status(status, items, expected):
     assert suggest_next_status({**ORDER, "status": status}, items) == expected
-
-
-def test_set_status(store):
-    set_status(store, "HM-1001", "Awaiting customer")
-    assert one(store, "Orders", order_id="HM-1001")["status"] == "Awaiting customer"
-    with pytest.raises(ValueError):
-        set_status(store, "HM-1001", "Done-ish")
 
 
 # --- Fix round 1: never duplicate, urgent notes, edge cases ---------------------------

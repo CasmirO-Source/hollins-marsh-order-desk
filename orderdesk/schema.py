@@ -107,6 +107,14 @@ def _number(value, as_int):
     return number
 
 
+def item_sort_key(item: dict) -> tuple:
+    """Sort items by number. A blank (or hand-typed) item number goes last instead of crashing the sort."""
+    number = item["item_no"]
+    if isinstance(number, (int, float)):
+        return (0, number)
+    return (1, 0)
+
+
 def coerce_row(tab: str, row: dict) -> dict:
     """Tidy one row from the Sheet into the types the code expects.
 
@@ -124,7 +132,7 @@ def coerce_row(tab: str, row: dict) -> dict:
         elif column in YES_NO_COLUMNS or column == "processed":
             # "processed" may also hold "error", which falls through as plain text
             text = "" if value is None else str(value).strip()
-            clean[column] = _yes_no(text) or text if text else ""
+            clean[column] = (_yes_no(text) or text) if text else ""
         else:
             clean[column] = "" if value is None else str(value).strip()
     return clean

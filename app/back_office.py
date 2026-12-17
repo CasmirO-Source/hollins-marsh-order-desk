@@ -34,14 +34,6 @@ def can_invoice(order: dict, invoiced_orders: set[str]) -> bool:
     return order["status"] in INVOICE_STATUSES or order["order_id"] in invoiced_orders
 
 
-def item_sort_key(item: dict) -> tuple:
-    """Sort items by number. A blank (or hand-typed) item number goes last instead of crashing the sort."""
-    number = item["item_no"]
-    if isinstance(number, (int, float)):
-        return (0, number)
-    return (1, 0)
-
-
 def explain(error: Exception, subject: str) -> str:
     """A short, calm sentence for each problem the paperwork rules can raise. Never a traceback.
 

@@ -10,12 +10,13 @@ from decimal import InvalidOperation
 
 import streamlit as st
 
-from back_office import can_invoice, explain, item_sort_key, paid_key, recent_invoices
+from back_office import can_invoice, explain, paid_key, recent_invoices
 from common import flash, money, order_link, page_setup, plain, show_flash, status_badge, store
 from orderdesk.config import today
 from orderdesk.paperwork.invoice import InvoiceChanged, create_invoice
 from orderdesk.paperwork.job_card import job_card_pdf
 from orderdesk.rules.pricing import IncompleteSpec, NeedsBespokePrice, QuoteMismatch
+from orderdesk.schema import item_sort_key
 from orderdesk.store.base import RowNotFound, StaleWrite
 
 # Everything create_invoice can refuse with. Each gets a plain sentence from explain().

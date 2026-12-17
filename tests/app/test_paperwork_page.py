@@ -5,9 +5,10 @@ from decimal import Decimal, InvalidOperation
 
 import pytest
 
-from back_office import can_invoice, explain, item_sort_key, paid_key, recent_invoices
+from back_office import can_invoice, explain, paid_key, recent_invoices
 from orderdesk.paperwork.invoice import InvoiceChanged
 from orderdesk.rules.pricing import IncompleteSpec, NeedsBespokePrice, QuoteMismatch
+from orderdesk.schema import item_sort_key
 from orderdesk.store import LocalStore, RowNotFound, StaleWrite
 
 PAPERWORK_PAGE = "pages/3_Paperwork.py"

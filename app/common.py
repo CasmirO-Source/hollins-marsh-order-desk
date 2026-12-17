@@ -14,6 +14,7 @@ import streamlit as st  # noqa: E402
 
 from orderdesk.config import load_settings  # noqa: E402
 from orderdesk.rules.catalogue import Catalogue  # noqa: E402
+from orderdesk.rules.spec import field_states, missing_fields  # noqa: E402
 from orderdesk.store import Store, get_store  # noqa: E402
 
 APP_DIR = Path(__file__).resolve().parent
@@ -245,9 +246,6 @@ def show_flash() -> None:
 
 # --- The Orders page ---------------------------------------------------------------------------
 # Plain functions of the Sheet's rows, kept here so the Orders page stays short.
-# (Imported here rather than at the top: this section was added after the rest.)
-
-from orderdesk.rules.spec import field_states, missing_fields  # noqa: E402
 
 CHANGED_IN_SHEET = "This order changed in the Sheet since you opened it. Reload and try again."
 FIELD_LABELS = {"product": "Product", "width_mm": "Width", "depth_mm": "Depth", "height_mm": "Height",
