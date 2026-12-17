@@ -9,7 +9,9 @@ from datetime import datetime
 
 import streamlit as st
 
-from common import check_chips, flash, highlight_quotes, order_link, page_setup, show_flash, store
+from common import (check_chips, flash, highlight_quotes, order_link, page_setup, plain, recent_urgent, show_flash,
+                    store, urgent_reason)
+from orderdesk.config import today
 from orderdesk.ai.client import AIError, estimated_cost_gbp
 from orderdesk.pipeline import ChangedInSheet, ProcessOutcome, approve, approve_all_safe, process_new_messages, reject
 from orderdesk.schema import CLOSED_STATUSES
@@ -124,13 +126,17 @@ def approve_safe_ones(message_id: str, reviewer: str) -> None:
 
 
 def decision_buttons(suggestion: dict, reviewer: str, approve_label: str = "Approve",
-                     edited_value: str | None = None) -> None:
-    """Approve / Edit / Reject for one suggestion. Edit appears only where the value may be corrected."""
+                     edited_value: str | None = None, not_yet: str | None = None) -> None:
+    """Approve / Edit / Reject for one suggestion. Edit appears only where the value may be corrected.
+
+    `not_yet` is the reason Approve can't be pressed yet (it is greyed out, and the reason shows on hover).
+    """
     sid = suggestion["suggestion_id"]
     approve_col, edit_col, reject_col = st.columns(3)
-    waits_for_item = suggestion["type"] == "new_item_field"
-    if approve_col.button(approve_label, key=f"approve_{sid}", type="primary", disabled=waits_for_item,
-                          help="Approve the new item first" if waits_for_item else None):
+    if suggestion["type"] == "new_item_field":
+        not_yet = "Approve the new item first"
+    if approve_col.button(approve_label, key=f"approve_{sid}", type="primary", disabled=not_yet is not None,
+                          help=not_yet):
         if try_decision(approve, store(), sid, reviewer, edited_value=edited_value):
             done(f"Approved by {reviewer}.")
     if suggestion["type"] in EDITABLE and edit_col.button("Edit", key=f"edit_{sid}"):
@@ -171,9 +177,9 @@ def show_change(suggestion: dict, reviewer: str) -> None:
     st.text(f"{suggestion['old_value'] or 'blank'} → {suggestion['value']}")
     st.markdown(" ".join(f":{colour}-badge[{text}]" for colour, text in check_chips(suggestion)))
     if suggestion["quote"]:
-        st.caption(f"Customer wrote: \"{suggestion['quote']}\"")
+        st.caption(f"Customer wrote: \"{plain(suggestion['quote'])}\"")
     if readable_note(suggestion["note"]):
-        st.caption(readable_note(suggestion["note"]))
+        st.caption(plain(readable_note(suggestion["note"])))
     decision_buttons(suggestion, reviewer)
 
 
@@ -194,27 +200,28 @@ def show_new_enquiry(suggestion: dict, reviewer: str) -> None:
 def show_link_sender(suggestion: dict, reviewer: str) -> None:
     st.markdown("**New contact detail**")
     st.text(f"Save {suggestion['value']} on this customer?")
-    st.caption(suggestion["note"])
+    st.caption(plain(suggestion["note"]))
     decision_buttons(suggestion, reviewer, approve_label="Save contact")
 
 
 def show_not_an_order(suggestion: dict, reviewer: str) -> None:
     st.markdown("**Not about an order**, Claude thinks")
-    st.caption(suggestion["note"])
+    st.caption(plain(suggestion["note"]))
     decision_buttons(suggestion, reviewer, approve_label="Agree")
 
 
 def show_pick_order(suggestion: dict, reviewer: str, open_orders: list[dict], names: dict[str, str]) -> None:
     """Claude couldn't tell which order this is about: a person picks, then Claude reads it for that order."""
     st.markdown("**Which order is this about?**")
-    st.caption(suggestion["note"])
+    st.caption(plain(suggestion["note"]))
     labels = {order["order_id"]: f"{order['order_id']} · {names.get(order['customer_id'], '?')} · {order['project_name']}"
               for order in open_orders}
     chosen = st.selectbox("Order", list(labels), index=None, format_func=labels.get,
                           placeholder="Choose the order", key=f"order_for_{suggestion['suggestion_id']}")
     if chosen is None:
         st.caption("Choose the order, then press Read it for this order.")
-    decision_buttons(suggestion, reviewer, approve_label="Read it for this order", edited_value=chosen)
+    decision_buttons(suggestion, reviewer, approve_label="Read it for this order", edited_value=chosen,
+                     not_yet="Choose the order first" if chosen is None else None)
 
 
 def show_suggestion(suggestion: dict, reviewer: str, open_orders: list[dict], names: dict[str, str]) -> None:
@@ -233,26 +240,36 @@ def show_suggestion(suggestion: dict, reviewer: str, open_orders: list[dict], na
 
 # --- One message, and the page ----------------------------------------------------------------
 
+def message_label(message: dict, what: str) -> str:
+    """The expander title: who, when, and what's waiting. The sender is customer text, so it goes through plain()."""
+    urgent = " · Urgent" if urgent_reason(message["note"]) is not None else ""
+    return f"{plain(message['sender_name'] or message['sender'])} · {message['received_at']} · {what}{urgent}"
+
+
+def show_message_text(message: dict, quotes: list[str]) -> None:
+    """The customer's message as they wrote it, with the quotes Claude relied on highlighted."""
+    st.caption(f"{message['channel']} from {plain(message['sender'])}")
+    if message["subject"]:
+        st.markdown(f"**{plain(message['subject'])}**")
+    # st.html, not st.markdown: highlight_quotes has escaped the customer's text,
+    # and st.html applies no Markdown, so links, images and $maths$ stay plain text.
+    st.html(highlight_quotes(message["body"], quotes))
+    if urgent_reason(message["note"]) is not None:
+        st.error(plain(message["note"]))
+    elif message["note"]:
+        st.info(plain(message["note"]))
+    if message["matched_order_id"]:
+        order_link(message["matched_order_id"])
+
+
 def show_message(message: dict, suggestions: list[dict], reviewer: str, open_orders: list[dict],
                  names: dict[str, str], expanded: bool) -> None:
     """The message on the left (quotes highlighted), its suggestions on the right."""
-    sender = message["sender_name"] or message["sender"]
-    urgent = message["note"].startswith("URGENT: ")
-    label = f"{sender} · {message['received_at']} · {len(suggestions)} to review" + (" · Urgent" if urgent else "")
+    label = message_label(message, f"{len(suggestions)} to review")
     with st.expander(label, expanded=expanded, icon=CHANNEL_ICONS.get(message["channel"], ":material/inbox:")):
         left, right = st.columns([3, 4], gap="large")
         with left:
-            st.caption(f"{message['channel']} from {message['sender']}")
-            if message["subject"]:
-                st.markdown(f"**{message['subject']}**")
-            body = highlight_quotes(message["body"], [row["quote"] for row in suggestions])
-            st.markdown(body, unsafe_allow_html=True)  # safe: highlight_quotes escaped the customer's text
-            if urgent:
-                st.error(message["note"])
-            elif message["note"]:
-                st.info(message["note"])
-            if message["matched_order_id"]:
-                order_link(message["matched_order_id"])
+            show_message_text(message, [row["quote"] for row in suggestions])
         with right:
             if any(row["type"] == "field_update" for row in suggestions):
                 if st.button("Approve all safe ones", key=f"approve_all_{message['message_id']}",
@@ -273,12 +290,37 @@ def show_errors(messages: list[dict]) -> None:
     st.subheader("Couldn't read these messages")
     for message in messages:
         text_col, button_col = st.columns([5, 1])
-        text_col.markdown(f"**{message['sender_name'] or message['sender']}** · {message['received_at']}")
-        text_col.caption(message["note"])
+        text_col.markdown(f"**{plain(message['sender_name'] or message['sender'])}** · {message['received_at']}")
+        text_col.caption(plain(message["note"]))
         if button_col.button("Retry", key=f"retry_{message['message_id']}"):
             # Back to "no" so the next run reads it again; the old error note no longer applies.
-            store().update("Inbox", {"message_id": message["message_id"]}, {"processed": "no", "note": ""})
-            done("It will be read again with the next new messages.")
+            if try_decision(store().update, "Inbox", {"message_id": message["message_id"]},
+                            {"processed": "no", "note": ""}):
+                done("It will be read again with the next new messages.")
+
+
+def show_urgent_without_suggestions(messages: list[dict], drafts: list[dict]) -> None:
+    """Urgent messages with nothing to approve (a complaint, a deadline), with any reply Claude drafted.
+
+    Why: these change no field, so they have no suggestions, but a person must still see them.
+    """
+    if not messages:
+        return
+    st.subheader("Urgent, nothing to approve")
+    for message in messages:
+        with st.expander(message_label(message, "nothing to approve"), expanded=True,
+                         icon=CHANNEL_ICONS.get(message["channel"], ":material/inbox:")):
+            left, right = st.columns([3, 4], gap="large")
+            with left:
+                show_message_text(message, [])
+            with right:
+                its_drafts = [row for row in drafts if row["message_id"] == message["message_id"]]
+                if its_drafts:
+                    st.markdown("**Drafted reply**")
+                    st.text(its_drafts[-1]["body"])
+                    st.caption("Check it and send it from the order's page.")
+                else:
+                    st.caption("No reply drafted.")
 
 
 reviewer = page_setup("Inbox & approvals")
@@ -303,12 +345,16 @@ show_last_run()
 show_errors([row for row in inbox if row["processed"] == "error"])
 
 pending = [row for row in sheet.read("Suggestions") if row["state"] == "pending"]
+has_pending = {row["message_id"] for row in pending}
+show_urgent_without_suggestions([row for row in recent_urgent(inbox, today()) if row["message_id"] not in has_pending],
+                                sheet.read("Drafts"))
+
 orders = sheet.read("Orders")
 names = {row["customer_id"]: row["name"] for row in sheet.read("Customers")}
 open_orders = [order for order in orders if order["status"] not in CLOSED_STATUSES]
 
 st.subheader("Waiting for approval")
-waiting = sorted((row for row in inbox if any(s["message_id"] == row["message_id"] for s in pending)),
+waiting = sorted((row for row in inbox if row["message_id"] in has_pending),
                  key=lambda row: (row["received_at"], row["message_id"]), reverse=True)
 if not waiting:
     st.caption("Nothing waiting for approval. New messages appear here once they have been read.")

@@ -3,6 +3,7 @@
 import html
 import re
 import sys
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -37,6 +38,14 @@ CATALOGUE_CHIPS = {"ok": ("green", "Passes the catalogue check"), "out_of_range"
                    "unreadable": ("orange", "Couldn't read the size"), "not_in_catalogue": ("red", "Not in the catalogue")}
 QUOTE_CHIPS = {"yes": ("green", "Customer's words found"), "no": ("red", "Customer's words not found")}
 UNCHECKED = ("gray", "Not checked")
+
+# The inbox pipeline marks urgent messages with a note like "URGENT: <reason>",
+# and joins several notes with " | ".
+URGENT_PREFIX = "URGENT: "
+NOTE_SEPARATOR = " | "
+URGENT_DAYS = 7  # urgent messages stay on Today for a week
+
+MARKDOWN_SPECIALS = set("\\`*_{}[]()<>#+-.!|$~:")
 
 
 # --- Page set-up ---------------------------------------------------------------------------
@@ -135,6 +144,46 @@ def order_link(order_id: str) -> None:
         st.markdown(f"**{order_id}**")
 
 
+def plain(text) -> str:
+    """Customer (or Sheet) text made safe to show through Markdown: every special character is escaped.
+
+    Why: st.markdown, captions and expander labels all apply Markdown, so a
+    sender called "**Sale** [click](http://...)" would otherwise turn into bold
+    text and a link. With a backslash in front, each character shows as itself.
+    """
+    return "".join("\\" + character if character in MARKDOWN_SPECIALS else character for character in str(text or ""))
+
+
+def urgent_reason(note: str) -> str | None:
+    """The reason from an Inbox note like "URGENT: leak | draft failed", or None if not urgent."""
+    if not note.startswith(URGENT_PREFIX):
+        return None
+    return note.removeprefix(URGENT_PREFIX).split(NOTE_SEPARATOR)[0]
+
+
+def parse_date(text) -> date | None:
+    """The date at the start of a Sheet cell ("2026-12-10" or "2026-12-10 09:00"), or None."""
+    try:
+        return date.fromisoformat(str(text)[:10])
+    except ValueError:
+        return None  # blank or hand-typed: treated as unknown
+
+
+def recent_urgent(inbox: list[dict], now: date) -> list[dict]:
+    """Urgent messages from the last week, newest first.
+
+    Every urgent message shows, whether or not it has anything to approve:
+    a complaint or a deadline often changes no field at all.
+    """
+    urgent = [row for row in inbox if urgent_reason(row["note"]) is not None and _within_a_week(row, now)]
+    return sorted(urgent, key=lambda row: (row["received_at"], row["message_id"]), reverse=True)
+
+
+def _within_a_week(message: dict, now: date) -> bool:
+    day = parse_date(message["received_at"])
+    return day is not None and 0 <= (now - day).days <= URGENT_DAYS
+
+
 def check_chips(suggestion: dict) -> list[tuple[str, str]]:
     """The suggestion's three checks (confidence, catalogue, quote) as (colour, words)."""
     return [
@@ -147,26 +196,25 @@ def check_chips(suggestion: dict) -> list[tuple[str, str]]:
 def highlight_quotes(body: str, quotes: list[str]) -> str:
     """The message as safe HTML, with each quote the AI relied on wrapped in <mark>.
 
-    Safety first: the customer's text is escaped before anything else, so a
-    message containing <script> shows as text and never runs. Quotes are escaped
-    the same way and then found in the escaped text. Overlapping quotes are
-    merged into one highlight, so the tags never cross.
+    Quotes are found in the customer's raw text, then every piece is escaped
+    on its own, so a message containing <script> shows as text and never runs,
+    and a highlight can never cut an escaped "&amp;" in half. Overlapping quotes
+    are merged into one highlight, so the tags never cross. Show the result
+    with st.html (not st.markdown), so no Markdown is applied to it either.
     """
-    text = html.escape(body or "")
+    text = body or ""
     spans = []
     for quote in quotes:
         if quote:
-            for found in re.finditer(re.escape(html.escape(quote)), text, flags=re.IGNORECASE):
+            for found in re.finditer(re.escape(quote), text, flags=re.IGNORECASE):
                 spans.append((found.start(), found.end()))
 
     pieces, position = [], 0
     for start, end in _merge(sorted(spans)):
-        pieces += [text[position:start], "<mark>", text[start:end], "</mark>"]
+        pieces += [html.escape(text[position:start]), "<mark>", html.escape(text[start:end]), "</mark>"]
         position = end
-    pieces.append(text[position:])
-    # <br> instead of newlines keeps it all one HTML block, so Markdown leaves
-    # the customer's text alone (no stray headings, bold or maths from $ signs).
-    return "".join(pieces).replace("\n", "<br>")
+    pieces.append(html.escape(text[position:]))
+    return "".join(pieces).replace("\n", "<br>")  # HTML ignores newlines, so keep the customer's line breaks
 
 
 def _merge(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:

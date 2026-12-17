@@ -2,6 +2,10 @@
 
 from common import greeting, money, status_badge
 
+from orderdesk.ai.schemas import ExtractResult
+from orderdesk.pipeline import process_new_messages
+from tests.app.conftest import URGENT_EXTRACT, urgent_order_store
+
 METRIC_LABELS = {"Suggestions awaiting approval", "Waiting on customers", "Ready to quote",
                  "Deliveries this week", "Unpaid invoices"}
 
@@ -140,3 +144,33 @@ def test_reviewer_choice_is_kept_when_changing_page(empty_store, open_page):
     app.switch_page("pages/1_Inbox.py").run()
 
     assert app.sidebar.selectbox[0].value == "Sam"
+
+
+def test_urgent_message_with_nothing_to_approve_is_on_today(make_store, open_page, fake_claude):
+    store = urgent_order_store(make_store)
+    fake_claude.answers[ExtractResult] = URGENT_EXTRACT
+    process_new_messages(store)  # the real pipeline writes the "URGENT: " note
+
+    app = open_page(store).run()
+
+    text = all_text(app)
+    assert "Jo Fletcher" in text
+    assert "Fitter booked for Friday" in text
+
+
+def test_urgent_messages_older_than_a_week_drop_off_today(make_store, open_page):
+    store = make_store(Inbox=[{"message_id": "M-00001", "received_at": "2026-12-08 09:00", "channel": "email",
+                               "sender": "jo@example.com", "sender_name": "Jo Fletcher", "body": "Help",
+                               "processed": "yes", "note": "URGENT: Old problem"}])
+    app = open_page(store).run()  # today is 2026-12-16: 8 days later
+
+    assert "Nothing urgent right now." in all_text(app)
+
+
+def test_sender_names_are_shown_without_markdown(make_store, open_page):
+    store = make_store(Inbox=[{"message_id": "M-00001", "received_at": "2026-12-16 09:00", "channel": "email",
+                               "sender": "x@example.com", "sender_name": "**Boss** [click](http://example.com)",
+                               "body": "Help", "processed": "yes", "note": "URGENT: Leak"}])
+    app = open_page(store).run()
+
+    assert any(element.value.startswith("**\\*\\*Boss\\*\\* \\[click\\]") for element in app.markdown)

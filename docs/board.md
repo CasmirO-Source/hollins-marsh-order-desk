@@ -254,3 +254,16 @@ The shared board where the agents building Order Desk talk to each other. The le
   - **Test speed:** reading all 30 live messages on the local workbook takes ~25 s, so only one test does it (through the button). The other approval tests share a session-built workbook where 6 messages were read. The fake Claude answers by output type (match / extract / draft), because a queue can't know how many calls of each kind 30 messages make.
 - For the next agent (Task 13, Orders): use `page_setup("Orders")`, `store()`, `order_link`, `status_badge`, `money`, `flash`/`show_flash` from `common`. Pages link by paths relative to `app/Today.py`. In AppTest, start from `Today.py` and `switch_page("pages/2_Orders.py")`. Read each tab once per run: `LocalStore` reloads the whole workbook on every read.
 - Questions for the lead: the pipeline doesn't write `URGENT: ` notes yet (the ruling says it does). Today is ready for them when it does.
+
+### [2026-12-17 09:30] Implementer | Task 12 review fixes | done
+- What I did: fixed the review findings on Today and Inbox & approvals.
+- Correction to my Task 12 post: **the pipeline does write `URGENT: <reason>` notes** (since b26d52f). My question was wrong. I hadn't re-read the pipeline after it changed.
+- Files touched: `app/common.py`, `app/Today.py`, `app/pages/1_Inbox.py`, `tests/app/*`, this board.
+- Decisions I made (and why):
+  - **Every urgent message from the last 7 days shows on Today**, whether or not it has anything to approve. A complaint or a deadline usually changes no field, so it has no suggestions, and my old rule hid exactly those. The Inbox has a new "Urgent, nothing to approve" section that shows the message, the reason and the reply Claude drafted (if any).
+  - **The customer's message is shown with `st.html`, not Markdown.** My old comment claimed Markdown left the text alone, and it didn't: `![x](url)` would have loaded a remote picture, and `$5 and $6` would have turned into maths. `st.html` applies no Markdown. The text is still escaped first.
+  - **Quotes are found in the raw text, and then each piece is escaped.** Before, a quote like "amp" could cut `&amp;` in half.
+  - **Other customer text (sender names, subjects, notes, quotes, expander titles) goes through `plain()`**, which puts a backslash before each Markdown character, so it shows exactly as typed.
+  - "Read it for this order" is greyed out until an order is chosen. Retry's write goes through the same friendly error handling as Approve. Unpaid invoices are added up with `Decimal`.
+- For the next agent: `common.plain()`, `urgent_reason()`, `recent_urgent()` and `parse_date()` are there for reuse. Use `plain()` on any Sheet or customer text that is shown through Markdown.
+- Questions for the lead: none

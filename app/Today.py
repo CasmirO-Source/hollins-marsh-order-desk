@@ -4,35 +4,20 @@ Run the app with:  streamlit run app/Today.py
 """
 
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 
 import streamlit as st
 
-from common import greeting, money, order_link, page_setup, store
+from common import greeting, money, order_link, page_setup, parse_date, plain, recent_urgent, store, urgent_reason
 from orderdesk.config import today
 from orderdesk.pipeline import SPEC_STATUSES
 from orderdesk.rules.spec import missing_fields
 
 INBOX_PAGE = "pages/1_Inbox.py"
-URGENT_PREFIX = "URGENT: "  # how the inbox pipeline marks an urgent message's note
 LIST_LENGTH = 5  # the lists are a glance, not a report
 
 
 # --- The numbers (plain functions of the Sheet's rows) --------------------------------------
-
-def urgent_messages(inbox: list[dict], suggestions: list[dict]) -> list[dict]:
-    """Urgent messages not yet dealt with (their suggestions still wait), newest first."""
-    waiting = {row["message_id"] for row in suggestions if row["state"] == "pending"}
-    urgent = [row for row in inbox if row["note"].startswith(URGENT_PREFIX) and row["message_id"] in waiting]
-    return sorted(urgent, key=lambda row: row["received_at"], reverse=True)
-
-
-def parse_date(text) -> date | None:
-    """The date at the start of a Sheet cell ("2026-12-10" or "2026-12-10 09:00"), or None."""
-    try:
-        return date.fromisoformat(str(text)[:10])
-    except ValueError:
-        return None  # blank or hand-typed: treated as unknown
-
 
 def days_waiting(order: dict, inbox: list[dict], now: date) -> int:
     """Days since we last heard from the customer about this order (or since it was created)."""
@@ -71,14 +56,14 @@ def deliveries_in_week(deliveries: list[dict], week: str) -> int:
     return len({row["order_id"] for row in deliveries if row["plan_week"] == week})
 
 
-def unpaid_invoices(invoices: list[dict]) -> tuple[float, int]:
-    """(total still owed, number of invoices) for invoices not marked paid."""
+def unpaid_invoices(invoices: list[dict]) -> tuple[Decimal, int]:
+    """(total still owed, number of invoices) for invoices not marked paid. Decimal, so pennies add up exactly."""
     unpaid = [row for row in invoices if row["paid"] != "yes"]
-    total = 0.0
+    total = Decimal("0")
     for row in unpaid:
         try:
-            total += float(row["balance_due"] or 0)
-        except ValueError:
+            total += Decimal(str(row["balance_due"] or 0))
+        except InvalidOperation:
             pass  # hand-typed text in the cell: it can't be added up, and shows on the Paperwork page
     return total, len(unpaid)
 
@@ -90,8 +75,8 @@ def show_urgent(messages: list[dict]) -> None:
     if not messages:
         st.caption("Nothing urgent right now.")
     for row in messages[:LIST_LENGTH]:
-        st.markdown(f"**{row['sender_name'] or row['sender']}** · {row['received_at']}")
-        st.caption(row["note"].removeprefix(URGENT_PREFIX))
+        st.markdown(f"**{plain(row['sender_name'] or row['sender'])}** · {row['received_at']}")
+        st.caption(plain(urgent_reason(row["note"])))
         st.page_link(INBOX_PAGE, label="Open in the inbox", icon=":material/inbox:")
 
 
@@ -101,7 +86,7 @@ def show_waiting(waiting: list[tuple[dict, int]], names: dict[str, str]) -> None
         st.caption("No orders are waiting on customers.")
     for order, days in waiting[:LIST_LENGTH]:
         order_link(order["order_id"])
-        st.caption(f"{names.get(order['customer_id'], 'Unknown customer')} · waiting {days} days")
+        st.caption(f"{plain(names.get(order['customer_id'], 'Unknown customer'))} · waiting {days} days")
 
 
 def show_ready(ready: list[dict], names: dict[str, str]) -> None:
@@ -110,7 +95,8 @@ def show_ready(ready: list[dict], names: dict[str, str]) -> None:
         st.caption("No orders are ready to quote.")
     for order in ready[:LIST_LENGTH]:
         order_link(order["order_id"])
-        st.caption(f"{names.get(order['customer_id'], 'Unknown customer')} · {order['project_name'] or 'No project name'}")
+        st.caption(f"{plain(names.get(order['customer_id'], 'Unknown customer'))} · "
+                   f"{plain(order['project_name'] or 'No project name')}")
 
 
 name = page_setup("Today")
@@ -144,7 +130,7 @@ columns[4].caption(f"{unpaid_count} invoices")
 st.divider()
 left, middle, right = st.columns(3)
 with left:
-    show_urgent(urgent_messages(inbox, suggestions))
+    show_urgent(recent_urgent(inbox, now))
 with middle:
     show_waiting(waiting, names)
 with right:

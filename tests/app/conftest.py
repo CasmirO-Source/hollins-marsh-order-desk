@@ -37,6 +37,24 @@ EXTRACT = ExtractResult(
 )
 DRAFT = DraftResult(body="Thanks! Could you confirm the width?")
 
+# An urgent message that changes no field: what the pipeline gets for a complaint or a deadline.
+URGENT_EXTRACT = ExtractResult(summary="Fitter booked, unit not here", findings=[], new_items=[], customer_questions=[],
+                               urgent=True, urgent_reason="Fitter booked for Friday and the unit hasn't arrived",
+                               contact=None)
+
+
+def urgent_order_store(make_store) -> LocalStore:
+    """One customer with one open order (item 1 still needs its width), and one new message from them."""
+    return make_store(
+        Customers=[{"customer_id": "C-0001", "name": "Jo Fletcher", "email": "jo@example.com"}],
+        Orders=[{"order_id": "HM-1001", "customer_id": "C-0001", "created": "2026-12-01", "status": "Spec in progress"}],
+        OrderItems=[{"order_id": "HM-1001", "item_no": 1, "product": "Vanity unit", "depth_mm": 450, "height_mm": 850,
+                     "paint_colour": "Hague Green", "stone_top": "Carrara", "basin": "Oval", "taps": "Mono", "waste": "Click"}],
+        Inbox=[{"message_id": "M-00001", "received_at": "2026-12-16 08:00", "channel": "email", "sender": "jo@example.com",
+                "sender_name": "Jo Fletcher", "body": "Our fitter is booked for Friday and nothing has arrived!",
+                "processed": "no"}],
+    )
+
 
 class SameAnswerClient:
     """A pretend Claude that gives the same answer every time it is asked a given kind of question.
@@ -53,7 +71,10 @@ class SameAnswerClient:
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
-        return make_response(self.answers[kwargs["output_format"]])
+        answer = self.answers[kwargs["output_format"]]
+        if isinstance(answer, Exception):
+            raise answer  # lets a test make Claude fail
+        return make_response(answer)
 
 
 @pytest.fixture(autouse=True)

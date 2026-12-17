@@ -1,6 +1,12 @@
 """Inbox & approvals: every AI suggestion is shown with its evidence, and nothing is written until a person clicks."""
 
-from common import check_chips, highlight_quotes
+from common import check_chips, highlight_quotes, plain
+
+from orderdesk.ai.client import AIError
+from orderdesk.ai.schemas import ExtractResult
+from orderdesk.pipeline import process_new_messages
+from orderdesk.store.base import RowNotFound
+from tests.app.conftest import DRAFT, URGENT_EXTRACT, urgent_order_store
 
 INBOX_PAGE = "pages/1_Inbox.py"
 
@@ -67,6 +73,16 @@ def test_highlight_merges_overlapping_quotes_and_ignores_missing_ones():
     shown = highlight_quotes("make it 600 wide in Hague Green", ["600 wide", "it 600", "not here", ""])
 
     assert shown == "make <mark>it 600 wide</mark> in Hague Green"
+
+
+def test_highlight_never_cuts_an_escaped_character_in_half():
+    assert highlight_quotes("A & B", ["amp"]) == "A &amp; B"
+    assert highlight_quotes("Farrow & Ball", ["& Ball"]) == "Farrow <mark>&amp; Ball</mark>"
+
+
+def test_plain_escapes_every_markdown_character():
+    assert plain("**Sale** [x](http://e.com) $5 #1") == "\\*\\*Sale\\*\\* \\[x\\]\\(http\\://e\\.com\\) \\$5 \\#1"
+    assert plain(None) == ""
 
 
 def test_highlight_keeps_line_breaks():
@@ -193,7 +209,9 @@ def test_pick_order_reads_the_message_for_the_chosen_order(processed_store, open
     open_order = next(row for row in processed_store.read("Orders") if row["status"] == "Spec in progress")
     app = open_page(processed_store, INBOX_PAGE).run()
 
-    app.selectbox(key=f"order_for_{pick['suggestion_id']}").set_value(open_order["order_id"])
+    assert app.button(key=f"approve_{pick['suggestion_id']}").disabled  # nothing chosen yet
+
+    app.selectbox(key=f"order_for_{pick['suggestion_id']}").set_value(open_order["order_id"]).run()
     app.button(key=f"approve_{pick['suggestion_id']}").click().run()
 
     assert not app.exception
@@ -231,11 +249,30 @@ def test_customer_text_is_escaped_and_the_quote_highlighted(make_store, open_pag
     app = open_page(store, INBOX_PAGE).run()
 
     assert not app.exception
-    bodies = [element.value for element in app.markdown if "alert" in element.value]
+    bodies = [element.value for element in app.html if "alert" in element.value]
     assert bodies
     assert "<script>" not in bodies[0]
     assert "&lt;script&gt;" in bodies[0]
     assert "<mark>Hague Green</mark>" in bodies[0]
+    assert not any("alert" in element.value for element in app.markdown)  # the body never goes through Markdown
+
+
+def test_markdown_in_a_message_stays_plain_text(make_store, open_page):
+    store = make_store(
+        Inbox=[{"message_id": "M-00001", "received_at": "2026-12-16 09:00", "channel": "email", "sender": "jo@example.com",
+                "sender_name": "**Boss** [click](http://example.com)", "subject": "# Big news",
+                "body": "Look ![x](http://example.com/p.png) and [here](http://example.com) for $5 and $6", "processed": "yes"}],
+        Suggestions=[{"suggestion_id": "S-00001", "message_id": "M-00001", "type": "not_an_order", "state": "pending",
+                      "note": "Looks like *spam*"}],
+    )
+    app = open_page(store, INBOX_PAGE).run()
+
+    assert not app.exception
+    body = next(element.value for element in app.html if "example.com/p.png" in element.value)
+    assert "<img" not in body and "<a " not in body
+    assert "![x](http://example.com/p.png)" in body  # shown exactly as the customer typed it
+    assert app.expander[0].label.startswith("\\*\\*Boss\\*\\* \\[click\\]")  # Markdown characters escaped
+    assert any(element.value == "**\\# Big news**" for element in app.markdown)
 
 
 def test_messages_claude_could_not_read_are_listed_with_a_retry_button(make_store, open_page):
@@ -243,7 +280,7 @@ def test_messages_claude_could_not_read_are_listed_with_a_retry_button(make_stor
                                "sender": "jo@example.com", "body": "Hi", "processed": "error",
                                "note": "Claude is busy (status 529): try again in a minute"}])
     app = open_page(store, INBOX_PAGE).run()
-    assert "Claude is busy (status 529): try again in a minute" in all_text(app)
+    assert "try again in a minute" in all_text(app)
 
     app.button(key="retry_M-00001").click().run()
 
@@ -271,3 +308,63 @@ def test_inbox_with_an_empty_sheet_shows_an_empty_state(empty_store, open_page):
     assert not app.exception
     assert app.metric[0].value == "0"
     assert "Nothing waiting for approval." in all_text(app)
+
+
+def test_retry_on_a_message_deleted_from_the_sheet_says_so(make_store, open_page, monkeypatch):
+    store = make_store(Inbox=[{"message_id": "M-00001", "received_at": "2026-12-16 09:00", "channel": "email",
+                               "sender": "jo@example.com", "body": "Hi", "processed": "error", "note": "Claude is busy"}])
+    app = open_page(store, INBOX_PAGE).run()
+
+    def row_gone(*args, **kwargs):
+        raise RowNotFound("Inbox: no row with message_id M-00001")
+
+    # The row is deleted in the Sheet between the page being drawn and the click being handled.
+    monkeypatch.setattr(store, "update", row_gone)
+
+    app.button(key="retry_M-00001").click().run()
+
+    assert not app.exception
+    assert any("no longer in the Sheet" in warning.value for warning in app.warning)
+
+
+def test_a_value_the_rules_refuse_shows_a_warning_and_writes_nothing(processed_store, open_page):
+    suggestion = first_field_update(processed_store)
+    sid = suggestion["suggestion_id"]
+    app = open_page(processed_store, INBOX_PAGE).run()
+
+    app.button(key=f"edit_{sid}").click().run()
+    app.text_input(key=f"edited_{sid}").input("Stiffkey Blue")
+    app.button(key=f"save_{sid}").click().run()
+
+    assert not app.exception
+    assert any("not in the catalogue" in warning.value for warning in app.warning)
+    assert item_of(processed_store, suggestion)["paint_colour"] != "Stiffkey Blue"
+    assert suggestion_by_id(processed_store, sid)["state"] == "pending"
+
+
+def test_claude_failing_while_reading_for_a_picked_order_shows_an_error(processed_store, open_page, fake_claude):
+    pick = pending(processed_store, "pick_order")[0]
+    open_order = next(row for row in processed_store.read("Orders") if row["status"] == "Spec in progress")
+    fake_claude.answers[ExtractResult] = AIError("Can't reach Claude: check the internet connection")
+    app = open_page(processed_store, INBOX_PAGE).run()
+
+    app.selectbox(key=f"order_for_{pick['suggestion_id']}").set_value(open_order["order_id"]).run()
+    app.button(key=f"approve_{pick['suggestion_id']}").click().run()
+
+    assert not app.exception
+    assert any("Can't reach Claude" in error.value for error in app.error)
+    assert suggestion_by_id(processed_store, pick["suggestion_id"])["state"] == "pending"
+
+
+def test_urgent_message_with_nothing_to_approve_shows_with_its_drafted_reply(make_store, open_page, fake_claude):
+    store = urgent_order_store(make_store)
+    fake_claude.answers[ExtractResult] = URGENT_EXTRACT
+    process_new_messages(store)  # the real pipeline, with the pretend Claude
+    assert not pending(store)  # nothing to approve...
+
+    app = open_page(store, INBOX_PAGE).run()
+
+    assert not app.exception
+    assert "Urgent, nothing to approve" in [header.value for header in app.subheader]
+    assert any("Fitter booked for Friday" in error.value for error in app.error)
+    assert any(element.value == DRAFT.body for element in app.text)  # the reply Claude drafted
