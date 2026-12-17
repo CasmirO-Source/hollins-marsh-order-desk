@@ -281,3 +281,36 @@ def test_confirm_plan_skips_orders_whose_status_changed(store):
     assert [r["order_id"] for r in store.read("Deliveries")] == ["HM-1"]
     statuses = {o["order_id"]: o["status"] for o in store.read("Orders")}
     assert statuses == {"HM-1": "Delivery booked", "HM-2": "Cancelled"}
+
+
+# The seed's shape: V3 is the only tail-lift van and the drivers have different options.
+SEED_VANS = [
+    {"van_id": "V1", "name": "A", "load_volume_m3": 6.0, "max_payload_kg": 800.0, "tail_lift": "no"},
+    {"van_id": "V2", "name": "B", "load_volume_m3": 9.5, "max_payload_kg": 1100.0, "tail_lift": "no"},
+    {"van_id": "V3", "name": "Luton", "load_volume_m3": 19.0, "max_payload_kg": 1000.0, "tail_lift": "yes"},
+]
+SEED_DRIVERS = [
+    {"driver_id": "DR1", "name": "Dean", "can_drive": "V1,V2,V3", "works_days": "Mon,Tue,Wed,Thu,Fri"},
+    {"driver_id": "DR2", "name": "Marek", "can_drive": "V1,V2", "works_days": "Mon,Tue,Wed,Thu"},
+    {"driver_id": "DR3", "name": "Sam", "can_drive": "V1,V2,V3", "works_days": "Fri"},
+]
+
+
+def test_tail_lift_van_gets_a_driver_first():
+    result = plan([], [], vans=SEED_VANS, drivers=SEED_DRIVERS)
+    by_day = {d: {vd.van_id: vd.driver_id for vd in result.van_days if vd.day == d} for d in ("Tue", "Fri")}
+    assert by_day["Tue"] == {"V1": "DR2", "V3": "DR1"}
+    assert by_day["Fri"] == {"V1": "DR3", "V3": "DR1"}
+
+
+def test_heavy_item_on_tuesday_goes_on_the_luton_with_seed_drivers():
+    result = plan([order("HM-1")], [item("HM-1", width=1800)], vans=SEED_VANS, drivers=SEED_DRIVERS)
+    assert result.unplaced == []
+    assert find_stop(result, "HM-1")[0].van_id == "V3"
+
+
+def test_every_van_gets_a_driver_when_there_are_enough():
+    drivers = SEED_DRIVERS + [{"driver_id": "DR4", "name": "Kim", "can_drive": "V2", "works_days": "Mon"}]
+    result = plan([], [], vans=SEED_VANS, drivers=drivers)
+    monday = {vd.van_id: vd.driver_id for vd in result.van_days if vd.day == "Mon"}
+    assert monday == {"V1": "DR2", "V2": "DR4", "V3": "DR1"}

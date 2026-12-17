@@ -170,25 +170,35 @@ def _split_list(text: str) -> list[str]:
 def _build_van_days(vans: list[dict], drivers: list[dict]) -> list[VanDay]:
     """One VanDay per (day, van) that has a driver.
 
-    Each day, vans in van_id order each take the first driver (driver_id order)
-    who works that day, can drive that van and is not already driving another.
+    The tail-lift van is the scarce one, so it gets a driver first; each van then
+    takes the driver with the fewest other options, which leaves flexible drivers
+    for the vans still to fill. Ties go to the lower driver_id. A driver must work
+    that day, be able to drive the van and not already be driving another van.
     """
+    def has_lift(van: dict) -> bool:
+        return str(van["tail_lift"]).strip().lower() == "yes"
+
+    fill_order = sorted(vans, key=lambda v: (not has_lift(v), v["van_id"]))
     van_days: list[VanDay] = []
     for day in DAYS:
         used: set[str] = set()
-        for van in sorted(vans, key=lambda v: v["van_id"]):
-            for driver in sorted(drivers, key=lambda d: d["driver_id"]):
-                if (driver["driver_id"] not in used and day in _split_list(driver["works_days"])
-                        and van["van_id"] in _split_list(driver["can_drive"])):
-                    used.add(driver["driver_id"])
-                    van_days.append(VanDay(
-                        day=day, van_id=van["van_id"], driver_id=driver["driver_id"], stops=[],
-                        volume_used=0.0, weight_used=0.0, warnings=[],
-                        capacity_m3=float(van["load_volume_m3"] or 0),
-                        payload_kg=float(van["max_payload_kg"] or 0),
-                        tail_lift=str(van["tail_lift"]).strip().lower() == "yes",
-                    ))
-                    break
+        todays: list[VanDay] = []
+        for van in fill_order:
+            options = [d for d in drivers
+                       if d["driver_id"] not in used and day in _split_list(d["works_days"])
+                       and van["van_id"] in _split_list(d["can_drive"])]
+            if not options:
+                continue
+            driver = min(options, key=lambda d: (len(_split_list(d["can_drive"])), d["driver_id"]))
+            used.add(driver["driver_id"])
+            todays.append(VanDay(
+                day=day, van_id=van["van_id"], driver_id=driver["driver_id"], stops=[],
+                volume_used=0.0, weight_used=0.0, warnings=[],
+                capacity_m3=float(van["load_volume_m3"] or 0),
+                payload_kg=float(van["max_payload_kg"] or 0),
+                tail_lift=has_lift(van),
+            ))
+        van_days.extend(sorted(todays, key=lambda vd: vd.van_id))  # plan shows vans in van_id order
     return van_days
 
 
