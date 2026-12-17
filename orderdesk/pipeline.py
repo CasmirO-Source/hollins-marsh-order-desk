@@ -385,10 +385,13 @@ def _still_missing(store: Store, order_id: str, items: list[dict], new_rows: lis
     """Required details each item still lacks, not counting ones waiting for approval.
 
     Why: the chase must never ask for something the customer has just told us.
+    But only an answer that passed the catalogue check counts: a colour we don't
+    make can't be approved, so the chase still asks (and offers our colours).
     New items the customer asked for are included under the number they will get.
     """
     pending = [row for row in store.read("Suggestions")
-               if row["order_id"] == order_id and row["state"] == "pending" and row["type"] == "field_update"]
+               if row["order_id"] == order_id and row["state"] == "pending" and row["type"] == "field_update"
+               and row["catalogue_check"] == "ok"]
     missing = {}
     for item in items:
         waiting = [row for row in pending if row["item_no"] == item["item_no"]]
@@ -397,7 +400,8 @@ def _still_missing(store: Store, order_id: str, items: list[dict], new_rows: lis
     item_no = _next_item_no(items)
     for new_item in [row for row in new_rows if row["type"] == "new_item"]:
         ref = _ref_of(new_item["note"])
-        waiting = [row for row in new_rows if row["type"] == "new_item_field" and _ref_of(row["note"]) == ref]
+        waiting = [row for row in new_rows if row["type"] == "new_item_field" and _ref_of(row["note"]) == ref
+                   and row["catalogue_check"] == "ok"]
         missing[item_no] = _missing_now({"product": new_item["value"]}, waiting)
         item_no += 1
     return {number: fields for number, fields in missing.items() if fields}

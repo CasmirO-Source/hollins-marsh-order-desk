@@ -278,6 +278,30 @@ def test_draft_created_when_fields_missing(store):
     assert "Still needed from the customer:\n- Item 1: width_mm\n" in draft_prompt
 
 
+def test_off_catalogue_suggestion_does_not_stop_the_chase_asking(store):
+    """A colour we don't make can't be approved, so the customer still has to choose
+    one of ours: the chase must ask for it (and so offer our colours) straight away."""
+    store.update("OrderItems", {"order_id": "HM-1001", "item_no": 1}, {"width_mm": 600})
+    store.update("Inbox", {"message_id": "M-00001"}, {"body": "Stiffkey Blue please"})
+    fake = claude_answers(extracted([finding("paint_colour", "Stiffkey Blue", "Stiffkey Blue please")]), draft())
+
+    outcome = process_message(store, "M-00001")
+
+    assert one(store, "Suggestions", field="paint_colour")["catalogue_check"] == "not_in_catalogue"
+    assert outcome.draft_id == "D-00001"
+    assert "- Item 1: paint_colour\n" in fake.calls[1]["messages"][0]["content"]
+
+
+def test_off_catalogue_new_item_detail_is_still_chased(store):
+    store.update("OrderItems", {"order_id": "HM-1001", "item_no": 1}, {"width_mm": 600, "paint_colour": "Hague Blue"})
+    store.update("Inbox", {"message_id": "M-00001"}, {"body": "Add a mirror cabinet in Stiffkey Blue"})
+    fake = claude_answers(extracted(
+        [finding("paint_colour", "Stiffkey Blue", "Stiffkey Blue", item_no=None, new_item_ref=1)],
+        new_items=[NewItem(ref=1, product="mirror cabinet", quote="Add a mirror cabinet")]), draft())
+    process_message(store, "M-00001")
+    assert "- Item 2: width_mm, depth_mm, height_mm, paint_colour\n" in fake.calls[1]["messages"][0]["content"]
+
+
 def test_no_draft_when_nothing_missing_and_no_questions(store):
     store.update("OrderItems", {"order_id": "HM-1001", "item_no": 1}, {"width_mm": 600, "paint_colour": "Hague Blue"})
     fake = claude_answers(extracted([]))

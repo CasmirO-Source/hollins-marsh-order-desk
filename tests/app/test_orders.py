@@ -173,12 +173,26 @@ def test_items_show_confirmed_pending_and_missing_markers(make_store, open_page)
 
 def test_still_needed_lists_only_what_the_customer_must_still_tell_us(make_store, open_page):
     pending = {"suggestion_id": "S-00001", "message_id": "M-00002", "order_id": "HM-1001", "item_no": 1,
-               "type": "field_update", "field": "stone_top", "value": "Carrara Marble", "state": "pending"}
+               "type": "field_update", "field": "stone_top", "value": "Carrara Marble", "catalogue_check": "ok",
+               "state": "pending"}
     store = one_order(make_store, items=[item(paint_colour="", stone_top="", taps="")], Suggestions=[pending])
     app = open_order(open_page, store)
 
     text = all_text(app)
     assert "Item 1 (Vanity unit): paint colour, taps" in text  # the stone top is waiting for approval instead
+
+
+def test_a_colour_we_do_not_make_is_still_needed_but_shown_as_waiting(make_store, open_page):
+    pending = {"suggestion_id": "S-00001", "message_id": "M-00002", "order_id": "HM-1001", "item_no": 1,
+               "type": "field_update", "field": "paint_colour", "value": "Stiffkey Blue",
+               "catalogue_check": "not_in_catalogue", "state": "pending"}
+    store = one_order(make_store, items=[item(paint_colour="")], Suggestions=[pending])
+    app = open_order(open_page, store)
+
+    text = all_text(app)
+    assert "⏳ Paint colour: Stiffkey Blue, waiting for approval" in text  # the Inbox still has to decide it
+    assert "Item 1 (Vanity unit): paint colour" in text  # but the customer must still pick one of ours
+    assert not app.button(key="draft_chase").disabled
 
 
 def test_a_cabinet_is_not_chased_for_basin_details(make_store, open_page):

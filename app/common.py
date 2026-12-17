@@ -315,11 +315,13 @@ def still_needed(items: list[dict], pending: list[dict]) -> dict[int, list[str]]
     """{item number: fields} the customer must still tell us.
 
     Fields waiting for approval are left out: the customer has already told us
-    those, so a chase must not ask again.
+    those, so a chase must not ask again. Only answers that passed the catalogue
+    check count, though: a colour we don't make still needs a usable answer.
     """
     needed = {}
     for item in items:
-        states = field_states(item, _waiting_for(item, pending))
+        usable = [row for row in _waiting_for(item, pending) if row["catalogue_check"] == "ok"]
+        states = field_states(item, usable)
         missing = [field for field, state in states.items() if state == "missing"]
         if missing:
             needed[item["item_no"]] = missing
