@@ -16,6 +16,9 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Be open about limits: "120 wide" is read as cm by design; "250 deep" in mm gets flagged for a person. Safe, not perfect. (12)
 - "No AI touches the money": quotes are calculated from the price list, invoices use the same lines so they always match, and commissions come from paid invoices. A hand-edited total that's off by more than £1 blocks the invoice and shows both figures. (13)
 - "A customer message is something Claude reads, never something it obeys." The app also shows what the AI costs. (14)
+- The "80 emails" fix: a known sender with one open order is matched by plain code, free and instant; Claude only sees the hard cases and can only pick from orders it's given. (15)
+- Chase drafts ask only for what's missing, offering real catalogue options; "Ask about this order" answers from that order only and cites the messages. (15)
+- Job cards with every measurement and no prices, plus a NOT READY banner; invoices printed from the pricing rules, never typed. (16)
 - What I made: Order Desk (fill in once built).
 
 ## 2. How you worked: tools, steps, choices
@@ -35,6 +38,8 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - The reviewer caught that a typo ("Vanty unit") slipped through as "bespoke price" instead of being flagged as bad data. (13)
 - One door to Claude: fixed-shape answers, cached instructions, a cost estimate, and readable errors so one bad message never stops the batch. (14)
 - Best review story: the reviewer found a crash on missing sign-in, no defence against "ignore previous instructions", and messages that could impersonate each other. All fixed with tests. (14)
+- "The code does the easy 80% for free; Claude only sees what a rule can't settle." (15)
+- The reviewer caught that re-printing an old invoice could quietly show new figures. Now it refuses and asks: "an invoice is a legal document". (16)
 
 ## 3. What you'd do next with Sam, given another week
 

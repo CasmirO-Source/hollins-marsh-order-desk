@@ -11,6 +11,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Build plan:** the list of small, numbered build tasks written from the design, each with its files, names and tests.
 - **Cache:** a short-term saved copy of data so it doesn't have to be fetched again straight away. The app keeps Sheet data for about 30 seconds.
 - **Catalogue check:** a fixed-rule check that a value the AI found (a paint colour, a basin) is something the company actually sells.
+- **Citation:** in "Ask about this order", the IDs of the messages an answer relied on, so a person can check the source.
 - **Claude API skill (claude-api):** a Claude Code skill with up-to-date facts on Claude models and the Anthropic SDK, used to avoid guessing model names or methods.
 - **Claude Code:** Anthropic's coding assistant that works in your project folder; it runs the lead agent and sub-agents.
 - **CLAUDE.md:** a file of project rules that Claude Code reads automatically at the start of every session.
@@ -23,10 +24,12 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Domain modelling:** working out the real-world things the software deals with (orders, items, customers) and the words for them.
 - **`.env` file:** a private file of settings and secrets on your machine, ignored by git.
 - **Evaluation / golden set:** a set of example messages with hand-written correct answers. The app's AI is run over them and scored, to show how often it gets things right.
+- **Extraction:** pulling specific facts (a colour, a width, a change of mind) out of free-written text into named fields.
 - **Faking / mocking:** in a test, swapping a real outside service (like Claude or Google) for a stand-in that returns ready-made answers, so the test is fast, free and gives the same result every time.
 - **First-fit packing:** a simple rule for loading vans: take the biggest item and put it in the first van with room, then repeat.
 - **Floating-point number (float):** the computer's usual way of storing numbers with a decimal point. Fast, but slightly inexact, so it isn't used for money.
 - **Formula injection:** when text typed by an outsider (for example a customer message starting with "=") is treated by a spreadsheet as a formula and run. Writing values "RAW" prevents it.
+- **fpdf2:** a Python library for creating PDF files.
 - **Git / repository (repo):** a tool that records every change to the project's files; the repo is the project folder it tracks.
 - **Git branch:** a separate line of work in git. Changes on the branch (`build/order-desk`) don't touch the original (`master`) until you choose to merge them.
 - **.gitignore:** a list of files git must never track, such as secrets.
@@ -35,6 +38,8 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **gspread:** a Python library for reading and writing Google Sheets.
 - **Header row:** the first row of a Sheet tab, holding the column names. The app finds columns by these names, not by position.
 - **Interface:** an agreed list of things a piece of code can do (read, append, update), so other code can use it without knowing how it works inside.
+- **Job card:** the workshop's instruction sheet for an order: every measurement and finish, no prices.
+- **Latin-1:** an old, limited set of characters (Western European letters, the £ sign) that the built-in PDF font can draw. Emoji and some curly quotes aren't in it.
 - **Lead agent:** the main agent that plans, assigns tasks, answers questions and keeps the wiki.
 - **Ledger (progress ledger):** the lead's running list of which build tasks are done, so work can pick up where it left off instead of being redone.
 - **LLM (large language model):** the kind of AI behind Claude, trained on text to read and write language.
@@ -43,6 +48,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **NaN / inf:** "not a number" and "infinity", special values Python accepts as numbers when it reads the text "nan" or "inf". They are never real measurements or prices.
 - **Nearest-neighbour route:** a simple route rule: from where you are, go to the closest stop not yet visited.
 - **Net / VAT / gross:** net is the price before tax; VAT is the 20% UK sales tax added on top; the total including VAT is sometimes called gross.
+- **Normalise:** put data into one standard form so it can be compared, for example writing every UK phone number as digits starting with 0.
 - **OBS:** free screen-recording software, used to record the video with the screen on top and your face at the bottom.
 - **openpyxl:** a Python library for reading and writing Excel (`.xlsx`) files.
 - **Prompt / system prompt:** the written instructions sent to Claude. The system prompt is the fixed part that sets the rules; the customer's message goes in separately.
