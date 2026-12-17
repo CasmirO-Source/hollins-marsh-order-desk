@@ -6,6 +6,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Agent (AI agent):** an AI model that can take actions with tools (read files, run commands, write code) to complete a task, not just answer a question.
 - **API (Application Programming Interface):** a way for one program to talk to another. The Claude API lets our app send text to Claude and get an answer back.
 - **API key:** a secret password-like string that lets a program use an API. Kept in `.env`, never shared or committed.
+- **Audit trail:** a permanent record of who changed what, and when. Here, the SpecChanges tab logs every approved change with the message it came from.
 - **Backend:** the place the data actually lives behind the scenes: here either the Google Sheet or a local Excel file.
 - **Brainstorming skill (superpowers:brainstorming):** a Claude Code skill that turns a rough idea into a design by asking questions one at a time and comparing approaches.
 - **Build plan:** the list of small, numbered build tasks written from the design, each with its files, names and tests.
@@ -53,6 +54,8 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **OBS:** free screen-recording software, used to record the video with the screen on top and your face at the bottom.
 - **openpyxl:** a Python library for reading and writing Excel (`.xlsx`) files.
 - **Payload:** the maximum weight a van may carry.
+- **Pending suggestion:** something the AI found in a message, saved in the Suggestions tab and waiting for a person to approve, edit or reject it.
+- **Pipeline:** a fixed series of steps that every item goes through in order. Here: match, read, check, save as suggestions.
 - **Prompt / system prompt:** the written instructions sent to Claude. The system prompt is the fixed part that sets the rules; the customer's message goes in separately.
 - **Prompt caching:** a Claude API feature that remembers the unchanging start of a request (instructions, catalogue) so repeated calls are cheaper and faster.
 - **Prompt injection:** text hidden in content the AI reads (such as "ignore previous instructions") that tries to make it do something else. Defended by telling Claude to treat messages as data and wrapping each one in its own tag.
@@ -64,6 +67,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Refusal:** when Claude declines to answer a request. The app treats it as a readable error for that one message.
 - **Regex (regular expression):** a compact pattern for matching text, used here to spot a number and a unit like "60cm" or "24 inches".
 - **requirements.txt:** the list of Python packages (and versions) the project needs, so anyone can install the same set.
+- **Retry:** running a step again after it failed. The pipeline is built so a retry never saves anything twice.
 - **Round half up:** rounding where .5 always goes up (609.6 to 610, 2.5 to 3). Python's built-in round() sends .5 to the nearest even number instead, so the app uses its own rule.
 - **Route optimisation:** software that searches for the best possible route across many stops. Deliberately not used here; simple, explainable rules are enough for this size of business.
 - **Schema:** the written-down structure of the data: every Sheet tab, its columns and their types, kept in one file (`orderdesk/schema.py`) so all parts of the app agree.
