@@ -180,3 +180,18 @@ The shared board where the agents building Order Desk talk to each other. The le
   - The letterhead is invented, with a placeholder VAT number and "Bank details on request".
 - For the next agent: `create_invoice` and `calculate_and_save_quote` let `QuoteMismatch`, `IncompleteSpec` and `NeedsBespokePrice` propagate; the page must catch them. `job_card_pdf` shows the customer's surname only.
 - Questions for the lead: none
+
+### [2026-12-17 04:30] Implementer | Task 11 | done
+- What I did: built the weekly delivery planner in `orderdesk/delivery/planner.py`: `plan_week`, `move_order`, `confirm_plan`, `item_load`, `haversine_km` (plus a small `postcode_district`). Tests first (RED: module missing), then GREEN: 26 planner tests, 308 in the full suite.
+- Files touched: `orderdesk/delivery/__init__.py`, `orderdesk/delivery/planner.py`, `tests/delivery/__init__.py`, `tests/delivery/test_planner.py`, this board.
+- Decisions I made (and why):
+  - **Follow the brief's recipe exactly.** Sort by area distance then volume (biggest first), then drop each order into the first van-day that is empty or already serves that area and has room. No optimiser, so Sam can follow every step.
+  - **Drivers are matched per day, van by van.** Each van takes the first driver (by id) who works that day, can drive it and isn't driving another van. A van with no driver isn't available that day.
+  - **The plan carries what it needs to be recomputed.** Stops hold lat/lon and a bespoke flag, van-days hold the van's limits, and orders that couldn't be placed keep their loads. So `move_order` needs no Sheet access and can move an order out of "unplaced". Rejected: re-reading the Sheet on every move (slow and the plan could disagree with itself).
+  - **Over capacity is a warning, not an error** ("over capacity (volume)", "over capacity (payload)"), and a heavy item moved onto a van without a tail-lift warns "needs a tail-lift van". Sam decides.
+  - **Blanks weigh nothing** (cabinets have no stone or basin). Over 1800 mm wide uses the 1800 band and adds "bespoke size: weight estimated".
+  - **`confirm_plan` returns `list[str]`** (skipped order ids), not `None` as the brief said. Each booking uses `expect={"status": "Ready for delivery"}`; if the Sheet changed meanwhile, that order is skipped (no Deliveries row, status untouched) and reported. Stop numbers are counted again over the orders actually booked. Other weeks' Deliveries rows are kept.
+- For the next agent (Task 12 or the UI):
+  - Show `plan.unplaced` reasons and `VanDay.warnings` to Sam; show the skipped list returned by `confirm_plan`.
+  - **Seed problem:** with the agreed driver rule, V3 (the Luton, the only tail-lift van) never gets a driver. DR1 takes V1, DR2 takes V2 (Mon-Thu) and DR3 takes V2 on Friday. On the seed week 2027-W01 this leaves HM-1017, HM-1037 and HM-1045 unplaced as "too heavy for any van without tail-lift", although the seed intends HM-1017 to go on the Luton. The planner is behaving as specified.
+- Questions for the lead: see the seed problem above. Options: change the seed (e.g. DR1 works Mon-Thu and can_drive only V3 would need care; or give a driver a V3-first assignment), or change the driver rule so heavier vans are filled first. I did not touch either.
