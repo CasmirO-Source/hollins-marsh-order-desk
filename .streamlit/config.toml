@@ -1,0 +1,5 @@
+# Order Desk look: calm and plain. Deep green as the one accent colour.
+[theme]
+base = "light"
+primaryColor = "#2F4F3A"
+font = "sans serif"
