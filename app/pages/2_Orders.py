@@ -19,8 +19,8 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import streamlit as st
 
 from common import (CHANGED_IN_SHEET, catalogue, channel_name, chase_channel, find_orders, flash, item_lines,
-                    latest_draft, missing_words, money, page_setup, plain, problem, show_flash, show_problem,
-                    still_needed, status_badge, store, timeline, why_not_priceable, words_for)
+                    latest_draft, missing_words, money, page_header, page_setup, plain, problem, show_flash,
+                    show_problem, still_needed, status_badge, store, timeline, why_not_priceable, words_for)
 from orderdesk.ai.ask import ask_order
 from orderdesk.ai.client import AIError
 from orderdesk.ai.draft import draft_chase
@@ -33,6 +33,7 @@ from orderdesk.store.base import RowNotFound, StaleWrite
 ALL_STATUSES = "All statuses"
 RESULTS_SHOWN = 25  # a list to pick from, not a report: search to narrow it down
 RECENT_MESSAGES = 5  # how many of the order's latest messages Claude sees when drafting
+TIMELINE_HEIGHT = 480  # pixels; a long history scrolls inside its card instead of stretching the page
 # Up to and including "Quoted" the price isn't agreed yet, so recalculating it needs no extra tick.
 NOT_YET_AGREED = STATUSES[:STATUSES.index("Quoted") + 1]
 GONE = "This order is no longer in the Sheet. Reload and search for it again."
@@ -65,7 +66,7 @@ def show_finder(orders: list[dict], customers: dict[str, dict], expanded: bool) 
         elif len(found) > RESULTS_SHOWN:
             st.caption(f"Showing the newest {RESULTS_SHOWN} of {len(found)} orders. Search to narrow it down.")
         for order in found[:RESULTS_SHOWN]:
-            link_col, who_col, status_col = st.columns([1, 4, 2])
+            link_col, who_col, status_col = st.columns([1, 4, 2], vertical_alignment="center")
             link_col.button(order["order_id"], key=f"open_{order['order_id']}", type="tertiary",
                             on_click=open_order, args=(order["order_id"],))
             customer = customers.get(order["customer_id"], {})
@@ -96,23 +97,28 @@ def save_status(order_id: str, shown_status: str, box_key: str) -> None:
 
 
 def show_header(order: dict, customer: dict, partner: str, items: list[dict]) -> None:
-    st.header(order["order_id"])
-    st.text(f"{customer.get('name') or 'Unknown customer'} · {order['project_name'] or 'No project name'}")
-    st.markdown(status_badge(order["status"]))
-    st.text(f"Partner: {partner or 'none'} · Delivery week: {order['target_delivery_week'] or 'not set'}")
+    """The order's card: number, status pill, customer and project on the left; changing the status on the right."""
+    about_col, status_col = st.container(border=True).columns([3, 2], gap="large")
+    with about_col:
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.header(order["order_id"], width="content")
+            st.markdown(status_badge(order["status"]), width="content")
+        st.text(f"{customer.get('name') or 'Unknown customer'} · {order['project_name'] or 'No project name'}")
+        st.text(f"Partner: {partner or 'none'} · Delivery week: {order['target_delivery_week'] or 'not set'}")
 
-    # The key includes the status in the Sheet, so if the Sheet changes the box
-    # starts again from the new status instead of keeping an old choice.
-    box_key = f"status_{order['order_id']}_{order['status']}"
-    shown = STATUSES.index(order["status"]) if order["status"] in STATUSES else None
-    box_col, button_col = st.columns([3, 1], vertical_alignment="bottom")
-    box_col.selectbox("Change status", STATUSES, index=shown, key=box_key, placeholder="Choose a status")
-    button_col.button("Save status", key="save_status", on_click=save_status,
+    with status_col:
+        # The key includes the status in the Sheet, so if the Sheet changes the box
+        # starts again from the new status instead of keeping an old choice.
+        box_key = f"status_{order['order_id']}_{order['status']}"
+        shown = STATUSES.index(order["status"]) if order["status"] in STATUSES else None
+        with st.container(horizontal=True, vertical_alignment="bottom"):
+            st.selectbox("Change status", STATUSES, index=shown, key=box_key, placeholder="Choose a status")
+            st.button("Save status", key="save_status", on_click=save_status,
                       args=(order["order_id"], order["status"], box_key))
-    suggested = suggest_next_status(order, items)
-    if suggested and suggested != order["status"]:
-        st.caption(f"Suggested next: {suggested}")
-    show_problem("status")
+        suggested = suggest_next_status(order, items)
+        if suggested and suggested != order["status"]:
+            st.caption(f"Suggested next: {suggested}")
+        show_problem("status")
 
 
 # --- Items and what's missing ------------------------------------------------------------------
@@ -134,13 +140,14 @@ def show_items(items: list[dict], pending: list[dict]) -> None:
 
 def show_still_needed(needed: dict, items: list[dict]) -> None:
     st.subheader("Still needed from the customer")
-    if not items:
-        st.caption("Everything: we don't know what they'd like yet.")
-    elif not needed:
-        st.caption("Nothing: every detail the factory needs is in the Sheet or waiting for approval.")
-    products = {item["item_no"]: item["product"] or "product not chosen" for item in items}
-    for item_no, fields in needed.items():
-        st.text(f"Item {item_no} ({products[item_no]}): {words_for(fields)}")
+    with st.container(border=True):
+        if not items:
+            st.caption("Everything: we don't know what they'd like yet.")
+        elif not needed:
+            st.caption("Nothing: every detail the factory needs is in the Sheet or waiting for approval.")
+        products = {item["item_no"]: item["product"] or "product not chosen" for item in items}
+        for item_no, fields in needed.items():
+            st.text(f"Item {item_no} ({products[item_no]}): {words_for(fields)}")
 
 
 # --- Quote and adjustments --------------------------------------------------------------------
@@ -184,6 +191,12 @@ def price_now(order: dict, items: list[dict], adjustments: list[dict]):
 
 def show_quote(order: dict, items: list[dict], adjustments: list[dict]) -> None:
     st.subheader("Quote")
+    with st.container(border=True):
+        quote_panel(order, items, adjustments)
+
+
+def quote_panel(order: dict, items: list[dict], adjustments: list[dict]) -> None:
+    """The Calculate quote button, then the saved total and the lines behind it."""
     saved = order["quote_total_inc_vat"]
     reason = why_not_priceable(items)
     quote = None if reason else price_now(order, items, adjustments)
@@ -200,6 +213,7 @@ def show_quote(order: dict, items: list[dict], adjustments: list[dict]) -> None:
         confirmed = st.checkbox(f"Change the agreed total from {saved_text} to {money(quote.total)}",
                                 key=f"confirm_quote_{order['order_id']}_{saved}_{quote.total}")
     st.button("Calculate quote", key="calculate_quote", type="primary", disabled=bool(reason) or not confirmed,
+              icon=":material/calculate:",
               help=reason or "Price the order with the fixed rules and save the total on the order",
               on_click=calculate_quote, args=(order["order_id"], saved))
     if reason:
@@ -213,7 +227,8 @@ def show_quote(order: dict, items: list[dict], adjustments: list[dict]) -> None:
         st.markdown(f"Saved quote total: **{saved_text}**. The lines can't be shown until the order can be priced.")
         return
     st.dataframe([{"Item": line.item_no or "", "Description": line.description,
-                   "Amount before VAT": money(line.amount_ex_vat)} for line in quote.lines], hide_index=True)
+                   "Amount before VAT": money(line.amount_ex_vat)} for line in quote.lines], hide_index=True,
+                 alt="The quote line by line, before VAT")  # alt: the table's name for screen readers
     st.markdown(f"Net {money(quote.net)} · VAT {money(quote.vat)} · **Total {money(quote.total)}**")
     if total_differs:
         st.warning(f"The total saved on the order ({saved_text}) differs from what the rules give now "
@@ -246,7 +261,7 @@ def show_adjustments(order_id: str, adjustments: list[dict], reviewer: str) -> N
     if adjustments:
         st.dataframe([{"Description": row["description"], "Amount before VAT": money(row["amount_ex_vat"]),
                        "Reason": row["reason"], "Added by": row["added_by"], "When": row["added_at"]}
-                      for row in adjustments], hide_index=True)
+                      for row in adjustments], hide_index=True, alt="Adjustments to this order's quote")
     with st.form(f"adjustment_{order_id}"):
         st.text_input("Description", key=f"adj_description_{order_id}", placeholder="e.g. Cut-out for pipework")
         st.number_input("Amount before VAT (£), negative for a discount", key=f"adj_amount_{order_id}",
@@ -283,11 +298,10 @@ def show_draft(draft: dict | None) -> None:
     text_key = f"draft_text_{draft['draft_id']}"
     st.caption(f"Drafted {draft['created_at']} · send by {channel_name(draft['channel'])}")
     text = st.text_area("Chase message (edit before sending)", value=draft["body"], key=text_key, height=160)
-    copy_col, sent_col, discard_col = st.columns(3)
-    copy = copy_col.button("Copy", key="copy_draft", icon=":material/content_copy:")
-    sent_col.button("Mark as sent", key="mark_sent", on_click=mark_draft, args=(draft["draft_id"], "sent", text_key))
-    discard_col.button("Discard", key="discard_draft", on_click=mark_draft,
-                       args=(draft["draft_id"], "discarded", text_key))
+    buttons = st.container(horizontal=True)
+    copy = buttons.button("Copy", key="copy_draft", icon=":material/content_copy:")
+    buttons.button("Mark as sent", key="mark_sent", on_click=mark_draft, args=(draft["draft_id"], "sent", text_key))
+    buttons.button("Discard", key="discard_draft", on_click=mark_draft, args=(draft["draft_id"], "discarded", text_key))
     if copy:
         st.code(text, language=None, wrap_lines=True)  # has a copy button in its corner
         st.caption("Use the copy button in the box's corner, send it, then press Mark as sent.")
@@ -296,6 +310,13 @@ def show_draft(draft: dict | None) -> None:
 def show_chase(order: dict, customer: dict, items: list[dict], needed: dict, messages: list[dict],
                drafts: list[dict]) -> None:
     st.subheader("Chase message")
+    with st.container(border=True):
+        chase_panel(order, customer, items, needed, messages, drafts)
+
+
+def chase_panel(order: dict, customer: dict, items: list[dict], needed: dict, messages: list[dict],
+                drafts: list[dict]) -> None:
+    """The latest draft, and the button that asks Claude for a new one."""
     show_draft(latest_draft(drafts))
     show_problem("chase")
     if needed:
@@ -304,7 +325,8 @@ def show_chase(order: dict, customer: dict, items: list[dict], needed: dict, mes
         reason = "Nothing is missing, so there is nothing to chase."
     else:
         reason = "No items yet, so there are no details to chase."  # new enquiries are answered from the Inbox
-    if st.button("Draft a new chase", key="draft_chase", disabled=bool(reason), help=reason):
+    if st.button("Draft a new chase", key="draft_chase", disabled=bool(reason), help=reason,
+                 icon=":material/edit_note:"):
         newest = messages[-1] if messages else {}
         try:
             with st.spinner("Claude is drafting…"):
@@ -330,19 +352,27 @@ def show_timeline(messages: list[dict], changes: list[dict]) -> None:
     entries = timeline(messages, changes)
     if not entries:
         st.caption("No messages or approved changes yet.")
-    for heading, text in entries:
-        st.caption(heading)
-        st.text(text)
+        return
+    with st.container(border=True, height=TIMELINE_HEIGHT if len(entries) > 4 else "content"):
+        for heading, text in entries:
+            st.caption(heading)
+            st.text(text)
 
 
 def show_ask(order: dict, items: list[dict], messages: list[dict], changes: list[dict]) -> None:
     """A question about the order, answered by Claude from its messages, with the messages it used."""
     st.subheader("Ask about this order")
+    with st.container(border=True):
+        ask_panel(order, items, messages, changes)
+
+
+def ask_panel(order: dict, items: list[dict], messages: list[dict], changes: list[dict]) -> None:
+    """The question box, Claude's answer, and the messages the answer came from."""
     answer_key = f"answer_{order['order_id']}"
     with st.form(f"ask_form_{order['order_id']}", border=False):
         question = st.text_input("Question", key=f"question_{order['order_id']}",
                                  placeholder="e.g. What did they say about the handles?")
-        asked = st.form_submit_button("Ask", key="ask")
+        asked = st.form_submit_button("Ask", key="ask", icon=":material/question_answer:")
     if asked and question.strip():
         try:
             with st.spinner("Reading the order's messages…"):
@@ -368,8 +398,8 @@ def show_ask(order: dict, items: list[dict], messages: list[dict], changes: list
 
 # --- The page ----------------------------------------------------------------------------------
 
-reviewer = page_setup("Orders")
-st.title("Orders")
+reviewer = page_setup("Orders", ":material/receipt_long:")
+page_header("Orders", "One order at a time: what's confirmed, what's still missing, the quote and the chase.")
 show_flash()
 
 sheet = store()
@@ -397,15 +427,14 @@ partners = {row["partner_id"]: row["name"] for row in sheet.read("Partners")}
 customer = customers.get(order["customer_id"], {})
 needed = still_needed(items, pending)
 
-st.divider()
 show_header(order, customer, partners.get(order["partner_id"], order["partner_id"]), items)
-spec_col, chase_col = st.columns([3, 2], gap="large")
+spec_col, chase_col = st.columns([3, 2], gap="medium")
 with spec_col:
     show_items(items, pending)
     show_still_needed(needed, items)
 with chase_col:
     show_chase(order, customer, items, needed, messages, drafts)
-quote_col, ask_col = st.columns([3, 2], gap="large")
+quote_col, ask_col = st.columns([3, 2], gap="medium")  # medium: room for the quote table
 with quote_col:
     show_quote(order, items, adjustments)
     show_adjustments(order_id, adjustments, reviewer)
