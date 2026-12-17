@@ -6,6 +6,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Agent (AI agent):** an AI model that can take actions with tools (read files, run commands, write code) to complete a task, not just answer a question.
 - **API (Application Programming Interface):** a way for one program to talk to another. The Claude API lets our app send text to Claude and get an answer back.
 - **API key:** a secret password-like string that lets a program use an API. Kept in `.env`, never shared or committed.
+- **AppTest:** Streamlit's built-in tool for testing a screen in code: it clicks buttons and reads what would be shown, without opening a browser.
 - **Audit trail:** a permanent record of who changed what, and when. Here, the SpecChanges tab logs every approved change with the message it came from.
 - **Backend:** the place the data actually lives behind the scenes: here either the Google Sheet or a local Excel file.
 - **Brainstorming skill (superpowers:brainstorming):** a Claude Code skill that turns a rough idea into a design by asking questions one at a time and comparing approaches.
@@ -24,6 +25,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Design spec:** a written description of what will be built and why, agreed before coding.
 - **Domain modelling:** working out the real-world things the software deals with (orders, items, customers) and the words for them.
 - **`.env` file:** a private file of settings and secrets on your machine, ignored by git.
+- **Escaping:** turning characters that have a special meaning (like < and > in web pages) into harmless text, so what a customer typed is shown, never run.
 - **Evaluation / golden set:** a set of example messages with hand-written correct answers. The app's AI is run over them and scored, to show how often it gets things right.
 - **Extraction:** pulling specific facts (a colour, a width, a change of mind) out of free-written text into named fields.
 - **Faking / mocking:** in a test, swapping a real outside service (like Claude or Google) for a stand-in that returns ready-made answers, so the test is fast, free and gives the same result every time.
@@ -40,6 +42,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **gspread:** a Python library for reading and writing Google Sheets.
 - **Haversine distance:** the straight-line distance between two points on a globe, worked out from latitude and longitude. The planner multiplies it by 1.3 to allow for roads.
 - **Header row:** the first row of a Sheet tab, holding the column names. The app finds columns by these names, not by position.
+- **HTML:** the code web pages are written in. Customer text must never be treated as HTML, or it could run scripts or load images.
 - **Interface:** an agreed list of things a piece of code can do (read, append, update), so other code can use it without knowing how it works inside.
 - **Job card:** the workshop's instruction sheet for an order: every measurement and finish, no prices.
 - **Latin-1:** an old, limited set of characters (Western European letters, the £ sign) that the built-in PDF font can draw. Emoji and some curly quotes aren't in it.
@@ -47,6 +50,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Ledger (progress ledger):** the lead's running list of which build tasks are done, so work can pick up where it left off instead of being redone.
 - **LLM (large language model):** the kind of AI behind Claude, trained on text to read and write language.
 - **LLM Wiki:** Andrej Karpathy's idea of giving an AI agent a small set of linked notes pages it maintains itself, as long-term memory.
+- **Markdown:** a simple formatting language (# for headings, $ for maths, ![...] for images). Customer text is kept out of it so it shows exactly as typed.
 - **Model (Claude model):** the specific version of Claude used, here `claude-opus-5-5`.
 - **NaN / inf:** "not a number" and "infinity", special values Python accepts as numbers when it reads the text "nan" or "inf". They are never real measurements or prices.
 - **Nearest-neighbour route:** a simple route rule: from where you are, go to the closest stop not yet visited.
@@ -77,6 +81,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Route optimisation:** software that searches for the best possible route across many stops. Deliberately not used here; simple, explainable rules are enough for this size of business.
 - **Schema:** the written-down structure of the data: every Sheet tab, its columns and their types, kept in one file (`orderdesk/schema.py`) so all parts of the app agree.
 - **SDK (Software Development Kit):** a ready-made library for using an API; here the `anthropic` Python package.
+- **Security boundary:** the point where text from outside (here, customer messages) enters the app, and must be treated as untrusted.
 - **Seed data:** the starting data written into the Sheet so the app has something realistic to work with.
 - **Smoke test:** a quick real-world run (here, real Claude on a few messages) to check nothing is obviously broken.
 - **Stale write:** trying to change a value that someone else has changed since you last looked. The app spots this and refuses.
