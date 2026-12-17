@@ -10,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 import streamlit as st
 
 from back_office import month_label, months_up_to, net_paid, rate_text, statement_csv
-from common import money, page_setup, plain, store
+from common import money, page_header, page_setup, plain, store
 from orderdesk.config import today
 from orderdesk.rules.commissions import Statement, commission_statement
 
@@ -37,7 +37,7 @@ def show_statement(partner: dict, statement: Statement) -> None:
     """A partner's invoices for the month, and their statement to download."""
     with st.expander(f"{plain(partner['name'])}: {money(statement.total)}"):  # labels apply Markdown
         if statement.lines:
-            st.dataframe(statement_lines(statement), hide_index=True)
+            st.dataframe(statement_lines(statement), hide_index=True, alt="This partner's paid invoices this month")
         else:
             st.caption(f"No invoices for this partner's orders were paid in {month_label(statement.month)}.")
         st.download_button("Download statement (CSV)", data=statement_csv(partner, statement),
@@ -45,10 +45,12 @@ def show_statement(partner: dict, statement: Statement) -> None:
                            key=f"statement_{partner['partner_id']}", on_click="ignore", icon=":material/download:")
 
 
-page_setup("Commissions")
-st.title("Commissions")
+page_setup("Commissions", ":material/handshake:")
+page_header("Commissions", "What each trade partner has earned, from invoices paid in the month. "
+                           "Fixed rules work it out, never AI.")
 
-month = st.selectbox("Month", months_up_to(today()), format_func=month_label, key="month")  # newest first
+month_col, total_col = st.columns([1, 2], vertical_alignment="bottom")
+month = month_col.selectbox("Month", months_up_to(today()), format_func=month_label, key="month")  # newest first
 
 sheet = store()
 partners, orders, invoices = sheet.read("Partners"), sheet.read("Orders"), sheet.read("Invoices")
@@ -64,12 +66,13 @@ for partner in sorted(partners, key=lambda row: row["partner_id"]):
         problems.append(partner)
 
 total = sum((statement.total for _partner, statement in statements), Decimal("0.00"))
-st.metric(f"Commission due for {month_label(month)}", money(total))
+total_col.metric(f"Commission due for {month_label(month)}", money(total), border=True)
 for partner in problems:
     st.warning(f"{partner['partner_id']}: the commission rate or an invoice amount in the Sheet isn't a plain "
                "number, so this partner's statement can't be worked out. Please correct it in the Sheet.")
 
-st.dataframe([summary_row(partner, statement, orders) for partner, statement in statements], hide_index=True)
+st.dataframe([summary_row(partner, statement, orders) for partner, statement in statements], hide_index=True,
+             alt="Commission due to each trade partner this month")  # alt: the table's name for screen readers
 st.caption("Referred orders counts every order the partner has sent us. "
            "The other columns count only invoices paid in the chosen month.")
 

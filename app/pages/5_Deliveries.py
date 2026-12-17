@@ -7,7 +7,7 @@ works on it. Nothing reaches the Sheet until "Confirm plan" is clicked.
 import streamlit as st
 
 from back_office import DEFAULT_WEEK, day_date, load_percent, upcoming_weeks
-from common import catalogue, flash, order_link, page_setup, plain, show_flash, store
+from common import catalogue, flash, order_link, page_header, page_setup, plain, show_flash, store
 from orderdesk.config import today
 from orderdesk.delivery.planner import DAYS, READY, Plan, VanDay, confirm_plan, move_order, plan_week
 
@@ -36,7 +36,7 @@ def move_form(plan: Plan) -> None:
         order_id = order_col.selectbox("Order", movable, key="move_order")
         day = day_col.selectbox("Day", DAYS, format_func=lambda name: day_name(plan.week, name), key="move_day")
         van_id = van_col.selectbox("Van", vans, key="move_van")
-        if st.form_submit_button("Move order", key="move"):
+        if st.form_submit_button("Move order", key="move", icon=":material/swap_horiz:"):
             try:
                 st.session_state["delivery_plan"] = move_order(plan, order_id, day, van_id)
             except ValueError as error:  # e.g. that van has no driver that day
@@ -89,7 +89,7 @@ def van_card(van_day: VanDay, van_names: dict[str, str], driver_names: dict[str,
     """One van on one day: driver, how full it is, warnings, and its stops in driving order."""
     with st.container(border=True):
         # Van and driver names are typed in the Sheet, so plain() stops Markdown acting on them.
-        st.markdown(f"**{plain(van_day.van_id)}** · {plain(van_names.get(van_day.van_id))}")
+        st.markdown(f":material/local_shipping: **{plain(van_day.van_id)}** · {plain(van_names.get(van_day.van_id))}")
         st.caption(f"Driver: {plain(driver_names.get(van_day.driver_id, van_day.driver_id or 'none'))}")
         volume = load_percent(van_day.volume_used, van_day.capacity_m3)
         weight = load_percent(van_day.weight_used, van_day.payload_kg)
@@ -122,19 +122,21 @@ def show_plan(plan: Plan, van_names: dict[str, str], driver_names: dict[str, str
     if not plan.unplaced:
         st.caption("Every order ready for this week has a place.")
     for order_id, reason in plan.unplaced:
-        order_link(order_id)
-        st.text(reason)
+        with st.container(border=True, gap="xsmall"):
+            order_link(order_id)
+            st.text(reason)
 
 
 # --- The page --------------------------------------------------------------------------------------
 
-page_setup("Deliveries")
+page_setup("Deliveries", ":material/local_shipping:")
 show_flash()
-st.title("Deliveries")
-st.caption("The planner suggests who takes which orders on which day. Move orders if you know better, then confirm.")
+page_header("Deliveries", "The planner suggests who takes which orders on which day. "
+                          "Move orders if you know better, then confirm.")
 
 weeks = upcoming_weeks(today())
-week = st.selectbox("Week", weeks, index=weeks.index(DEFAULT_WEEK) if DEFAULT_WEEK in weeks else 0, key="week")
+week_col, plan_col = st.columns([1, 2], vertical_alignment="bottom")
+week = week_col.selectbox("Week", weeks, index=weeks.index(DEFAULT_WEEK) if DEFAULT_WEEK in weeks else 0, key="week")
 show_confirmed(week)
 
 already = [row for row in store().read("Deliveries") if row["plan_week"] == week]
@@ -144,7 +146,7 @@ if already:
     st.warning(f"{week} already has {len(already)} confirmed deliveries in the Deliveries tab, so Confirm is "
                "switched off for this week. To change this week, edit the Deliveries tab in the Sheet.")
 
-if st.button("Plan this week", key="plan", type="primary", icon=":material/local_shipping:"):
+if plan_col.button("Plan this week", key="plan", type="primary", icon=":material/local_shipping:"):
     make_plan(week)
 
 plan = st.session_state.get("delivery_plan")
@@ -155,7 +157,6 @@ else:
     van_names = {row["van_id"]: row["name"] for row in sheet.read("Vans")}
     driver_names = {row["driver_id"]: row["name"] for row in sheet.read("Drivers")}
     show_plan(plan, van_names, driver_names)
-    st.divider()
     move_form(plan)
     if st.button("Confirm plan", key="confirm", type="primary", disabled=bool(already), icon=":material/check:",
                  help="Writes the plan to the Deliveries tab and marks each order 'Delivery booked'."):

@@ -11,7 +11,7 @@ from decimal import InvalidOperation
 import streamlit as st
 
 from back_office import can_invoice, explain, paid_key, recent_invoices
-from common import flash, money, order_link, page_setup, plain, show_flash, status_badge, store
+from common import flash, money, order_link, page_header, page_setup, plain, show_flash, status_badge, store
 from orderdesk.config import today
 from orderdesk.paperwork.invoice import InvoiceChanged, create_invoice
 from orderdesk.paperwork.job_card import job_card_pdf
@@ -22,7 +22,7 @@ from orderdesk.store.base import RowNotFound, StaleWrite
 # Everything create_invoice can refuse with. Each gets a plain sentence from explain().
 INVOICE_PROBLEMS = (QuoteMismatch, IncompleteSpec, NeedsBespokePrice, InvoiceChanged, RowNotFound, StaleWrite,
                     InvalidOperation, ValueError)
-TABLE_COLUMNS = [2, 2, 2, 2, 2, 2, 1]  # relative widths of the invoice table's columns
+TABLE_COLUMNS = [3, 2, 2, 2, 2, 2, 1]  # relative widths of the invoice table's columns (invoice numbers are long)
 
 
 # --- Job card and invoice for one order --------------------------------------------------------
@@ -78,7 +78,7 @@ def show_paperwork(order: dict, customer: dict, items: list[dict], invoiced_orde
 
     ready = st.session_state.get("paperwork_invoice")
     if ready and ready["order_id"] == order_id:
-        st.download_button(f"Download {ready['invoice_no']} (PDF)", data=ready["pdf"],
+        st.download_button(f"Download {ready['invoice_no']} (PDF)", data=ready["pdf"], icon=":material/download:",
                            file_name=f"{ready['invoice_no']}.pdf", mime="application/pdf", on_click="ignore")
 
 
@@ -90,7 +90,7 @@ def invoice_table(shown: list[dict]) -> None:
     for column, title in zip(header, ["Invoice", "Order", "Issued", "Total", "Balance due", "Paid on", "Paid"]):
         column.markdown(f"**{title}**")
     for row in shown:
-        cells = st.columns(TABLE_COLUMNS)
+        cells = st.columns(TABLE_COLUMNS, vertical_alignment="center")
         cells[0].text(row["invoice_no"])
         with cells[1]:
             order_link(row["order_id"])
@@ -148,34 +148,36 @@ def save_paid_changes(shown: list[dict]) -> None:
 
 # --- The page ------------------------------------------------------------------------------------
 
-page_setup("Paperwork")
+page_setup("Paperwork", ":material/description:")
 show_flash()
-st.title("Paperwork")
-st.caption("Job cards for the workshop and invoices for customers. Every figure comes from the pricing rules.")
+page_header("Paperwork", "Job cards for the workshop and invoices for customers. "
+                         "Every figure comes from the pricing rules.")
 
 sheet = store()
 orders = sheet.read("Orders")
 customers = {row["customer_id"]: row for row in sheet.read("Customers")}
 
-if not orders:
-    st.info("No orders in the Sheet yet.")
-else:
-    chosen = pick_order(orders, {cid: row["name"] for cid, row in customers.items()})
-    if chosen is None:
-        st.caption("Choose an order to make its job card or invoice.")
+st.subheader("Job card and invoice")
+with st.container(border=True):
+    if not orders:
+        st.info("No orders in the Sheet yet.")
     else:
-        order = next(row for row in orders if row["order_id"] == chosen)
-        items = sorted((row for row in sheet.read("OrderItems") if row["order_id"] == chosen), key=item_sort_key)
-        invoiced_orders = {row["order_id"] for row in sheet.read("Invoices")}
-        show_paperwork(order, customers.get(order["customer_id"], {}), items, invoiced_orders)
+        chosen = pick_order(orders, {cid: row["name"] for cid, row in customers.items()})
+        if chosen is None:
+            st.caption("Choose an order to make its job card or invoice.")
+        else:
+            order = next(row for row in orders if row["order_id"] == chosen)
+            items = sorted((row for row in sheet.read("OrderItems") if row["order_id"] == chosen), key=item_sort_key)
+            invoiced_orders = {row["order_id"] for row in sheet.read("Invoices")}
+            show_paperwork(order, customers.get(order["customer_id"], {}), items, invoiced_orders)
 
-st.divider()
 st.subheader("Recent invoices")
 shown = recent_invoices(sheet.read("Invoices"))  # read after any new invoice, so it shows straight away
 if not shown:
     st.caption("No invoices yet.")
 else:
     st.caption("Tick the invoices that are paid, then save. The date paid is today's date.")
-    invoice_table(shown)
+    with st.container(border=True):
+        invoice_table(shown)
     if st.button("Save paid changes", key="save_paid", icon=":material/save:"):
         save_paid_changes(shown)
