@@ -89,10 +89,10 @@ def test_highlight_keeps_line_breaks():
     assert highlight_quotes("line one\nline two", []) == "line one<br>line two"
 
 
-def test_safe_suggestion_gets_three_green_chips():
+def test_safe_suggestion_gets_three_blue_chips():
     chips = check_chips({"confidence": "high", "catalogue_check": "ok", "quote_ok": "yes"})
 
-    assert [colour for colour, _text in chips] == ["green", "green", "green"]
+    assert [colour for colour, _text in chips] == ["blue", "blue", "blue"]  # Egyptian Blue in the theme
     assert all(text for _colour, text in chips)  # the reason is written out, not only coloured
 
 
@@ -100,7 +100,7 @@ def test_doubtful_suggestions_get_amber_and_red_chips():
     amber = check_chips({"confidence": "medium", "catalogue_check": "out_of_range", "quote_ok": "yes"})
     red = check_chips({"confidence": "low", "catalogue_check": "not_in_catalogue", "quote_ok": "no"})
 
-    assert [colour for colour, _text in amber] == ["orange", "orange", "green"]
+    assert [colour for colour, _text in amber] == ["orange", "orange", "blue"]
     assert [colour for colour, _text in red] == ["red", "red", "red"]
     assert check_chips({"confidence": "high", "catalogue_check": "unreadable", "quote_ok": "yes"})[1][0] == "orange"
 

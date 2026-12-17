@@ -19,26 +19,47 @@ from orderdesk.store import Store, get_store  # noqa: E402
 
 APP_DIR = Path(__file__).resolve().parent
 ORDERS_PAGE = "pages/2_Orders.py"  # paths are relative to Today.py, the app's entry point
+WORDMARK = APP_DIR / "assets" / "wordmark.svg"  # "Hollins & Marsh, Order Desk", at the top of the sidebar
 
 STAFF = ["Sam", "Priya", "Tom", "Ellie", "Marcus"]
 DEFAULT_REVIEWER = "Priya"
 
-# Order statuses grouped by stage, so the badge colour says roughly where an order is.
+# The badge colours come from the theme in .streamlit/config.toml: "blue" is Egyptian Blue,
+# "gray" is Stone Blue, "orange" is amber and "red" is a deep maroon.
+
+# Order statuses grouped by who has the next move, so the badge colour says roughly where an order is.
 STATUS_COLOURS = {
+    # With us: the spec, the workshop and the vans.
     "Enquiry": "blue", "Spec in progress": "blue",
+    "Deposit paid": "blue", "In production": "blue", "Ready for delivery": "blue", "Delivery booked": "blue",
+    # Waiting on the customer: a reply, a deposit or a payment.
     "Awaiting customer": "orange", "Quoted": "orange", "Invoiced": "orange",
-    "Deposit paid": "violet", "In production": "violet", "Ready for delivery": "violet", "Delivery booked": "violet",
-    "Delivered": "green", "Paid": "green",
+    # Finished.
+    "Delivered": "gray", "Paid": "gray",
 }
 
-# The three checks on each AI suggestion, as (colour, words). Green is safe, orange
+# The three checks on each AI suggestion, as (colour, words). Blue is safe, orange
 # needs a look, red is doubtful. The words matter as much as the colour.
-CONFIDENCE_CHIPS = {"high": ("green", "Claude is sure"), "medium": ("orange", "Claude is fairly sure"),
+CONFIDENCE_CHIPS = {"high": ("blue", "Claude is sure"), "medium": ("orange", "Claude is fairly sure"),
                     "low": ("red", "Claude is unsure")}
-CATALOGUE_CHIPS = {"ok": ("green", "Passes the catalogue check"), "out_of_range": ("orange", "Size looks wrong"),
+CATALOGUE_CHIPS = {"ok": ("blue", "Passes the catalogue check"), "out_of_range": ("orange", "Size looks wrong"),
                    "unreadable": ("orange", "Couldn't read the size"), "not_in_catalogue": ("red", "Not in the catalogue")}
-QUOTE_CHIPS = {"yes": ("green", "Customer's words found"), "no": ("red", "Customer's words not found")}
+QUOTE_CHIPS = {"yes": ("blue", "Customer's words found"), "no": ("red", "Customer's words not found")}
 UNCHECKED = ("gray", "Not checked")
+# An icon on each chip, so the meaning doesn't rest on colour alone.
+CHIP_ICONS = {"blue": ":material/check:", "orange": ":material/error:", "red": ":material/close:",
+              "gray": ":material/remove:"}
+
+# The theme (.streamlit/config.toml) sets every colour and font it can. It has one accent colour
+# (Egyptian Blue) and no setting for heading or page-link colours, so these few fixed rules add:
+# scarlet primary buttons (the only scarlet in the app: "click here"), and blue headings and order links.
+# Fixed text only: no customer or Sheet text ever goes into this string.
+BRAND_CSS = """<style>
+button[kind="primary"]:not(:disabled) { background-color: #D21F3C; border-color: #D21F3C; color: #FFFFFF; }
+button[kind="primary"]:not(:disabled):hover { background-color: #B0172F; border-color: #B0172F; }
+.stHeading h1, .stHeading h2, .stHeading h3 { color: #1034A6; }
+.stPageLink a span { color: #1034A6; }
+</style>"""
 
 # The inbox pipeline marks urgent messages with a note like "URGENT: <reason>",
 # and joins several notes with " | ".
@@ -51,12 +72,20 @@ MARKDOWN_SPECIALS = set("\\`*_{}[]()<>#+-.!|$~:")
 
 # --- Page set-up ---------------------------------------------------------------------------
 
-def page_setup(title: str) -> str:
-    """Set the browser tab title and draw the sidebar. Returns who is reviewing."""
-    st.set_page_config(page_title=title, layout="wide")
+def page_setup(title: str, icon: str) -> str:
+    """Set the browser tab's title and icon, add the brand, and draw the sidebar. Returns who is reviewing."""
+    st.set_page_config(page_title=title, page_icon=icon, layout="wide")
+    st.logo(str(WORDMARK), size=48)
+    st.html(BRAND_CSS)  # only <style>, so it takes no room on the page
     name = reviewer()
     refresh_button()
     return name
+
+
+def page_header(title: str, subtitle: str) -> None:
+    """The same header on every page: the title, and one line saying what the page is for."""
+    st.title(title)
+    st.caption(subtitle)
 
 
 def store() -> Store:
@@ -96,7 +125,7 @@ def _keep_reviewer() -> None:
 
 def refresh_button() -> None:
     """Re-read the Sheet, e.g. after someone has typed into it directly."""
-    if st.sidebar.button("Refresh from the Sheet"):
+    if st.sidebar.button("Refresh from the Sheet", icon=":material/refresh:"):
         store().refresh()  # the Google Sheet store caches what it read; this drops the cache
         st.rerun()
 
@@ -195,6 +224,11 @@ def check_chips(suggestion: dict) -> list[tuple[str, str]]:
         CATALOGUE_CHIPS.get(suggestion.get("catalogue_check"), UNCHECKED),
         QUOTE_CHIPS.get(suggestion.get("quote_ok"), UNCHECKED),
     ]
+
+
+def chips_markdown(suggestion: dict) -> str:
+    """The three checks as a row of Markdown badges, each with an icon. The words are fixed text, never Sheet text."""
+    return " ".join(f":{colour}-badge[{CHIP_ICONS[colour]} {text}]" for colour, text in check_chips(suggestion))
 
 
 def highlight_quotes(body: str, quotes: list[str]) -> str:

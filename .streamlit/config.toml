@@ -1,5 +1,70 @@
-# Order Desk look: calm and plain. Deep green as the one accent colour.
+# Order Desk look: the Hollins & Marsh brand, set once here so every page matches.
+#
+# Three colours, each with one job:
+#   Egyptian Blue #1034A6  the brand: headings, the wordmark, the sidebar, links, "OK" badges, toggles, bars
+#   Stone Blue    #5B7186  quiet surfaces: the sidebar's tint, borders, finished-order badges
+#   Scarlet       #D21F3C  "click here": primary buttons only (Approve, Process new messages, ...).
+#                          The theme has one accent colour, so scarlet buttons come from a short CSS rule
+#                          in app/common.py (BRAND_CSS); everything else here is plain theme settings.
+# Every text colour below was checked for WCAG AA contrast (at least 4.5:1); see docs/restyle-notes.md.
+
 [theme]
 base = "light"
-primaryColor = "#2F4F3A"
-font = "sans serif"
+
+# Egyptian Blue is Streamlit's accent colour: toggles, progress bars, focus rings, ticked boxes.
+# (Scarlet here would also paint the van-load bars and the "Paid" ticks, and they'd look like alarms.)
+primaryColor = "#1034A6"
+backgroundColor = "#FAFAF7"            # warm off-white page
+secondaryBackgroundColor = "#EEF2F6"   # a light tint of Stone Blue: input boxes, table headers
+# Deep ink rather than grey-black: Streamlit draws captions at 60% of this colour,
+# and only a text colour this dark keeps those captions readable (4.6:1 or better).
+textColor = "#0D1526"
+linkColor = "#1034A6"
+borderColor = "#D5DEE7"
+showWidgetBorder = true
+
+# A serif for headings, like a furniture maker's letterhead; Inter for everything else.
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "'Source Serif 4':https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
+headingFontSizes = ["2.4rem", "1.75rem", "1.3rem", "1.1rem", "1rem", "0.9rem"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+metricValueFontSize = "2rem"
+metricValueFontWeight = 600
+baseRadius = "0.6rem"
+paddingTop = "2rem"                    # less empty space above each page's title
+
+# The badge and alert colours. Each text colour is paired with its own pale background.
+blueColor = "#1034A6"                  # Egyptian Blue: "OK" badges and st.info
+blueTextColor = "#1034A6"
+blueBackgroundColor = "#E6EBF7"
+grayColor = "#5B7186"                  # Stone Blue: finished orders, "not checked"
+grayTextColor = "#435669"
+grayBackgroundColor = "#E9EEF3"
+orangeColor = "#B45309"                # amber: "needs a look", waiting on the customer
+orangeTextColor = "#8A3F0A"
+orangeBackgroundColor = "#FBEFDF"
+yellowColor = "#A16207"                # st.warning
+yellowTextColor = "#7A4E00"
+yellowBackgroundColor = "#FBF3DC"
+redColor = "#8E1B2E"                   # deep maroon for errors, so an error never looks like a scarlet button
+redTextColor = "#7D1728"
+redBackgroundColor = "#F8E7EA"
+greenColor = "#2E6B4E"                 # st.success
+greenTextColor = "#1E5A3E"
+greenBackgroundColor = "#E6F2EB"
+
+dataframeHeaderBackgroundColor = "#EEF2F6"
+dataframeHeaderTextColor = "#0D1526"
+dataframeBorderColor = "#D5DEE7"
+
+# The sidebar: Egyptian Blue ink on the Stone Blue tint, so the current page stands out in the brand colour.
+[theme.sidebar]
+backgroundColor = "#EEF2F6"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1034A6"
+linkColor = "#1034A6"
+borderColor = "#C9D3DE"
+
+[client]
+# Hides the "Deploy" button and developer menu items, which mean nothing to the team.
+toolbarMode = "viewer"
