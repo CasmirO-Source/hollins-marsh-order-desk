@@ -20,6 +20,8 @@ Built by a lead agent handing 16 tasks to subagents with a review loop, a storyb
 
 **Done 2026-12-17:** the final fix wave closed all 16 items from the final review (first-render date, Google rate-limit back-off, demo script, a confirm before changing an agreed price, catalogue-checked chases, safer `confirm_plan`, low-confidence matches go to a person, currency-formatted cells, replies to the actual sender, invoices only after delivery, Paid status follows payment).
 
+**Restyle 2026-12-17 (branch `restyle/brand-theme`):** the screens now use the Hollins & Marsh brand theme. It has a wordmark, Egyptian Blue for the brand, Stone Blue for surfaces, and scarlet only on primary buttons. Text meets WCAG AA, and no labels changed. See [screens.md](screens.md) and `docs/restyle-notes.md`.
+
 **Needs the candidate:** Claude sign-in, Google Sheet setup, the live accuracy run, and recording the video. See [open-questions.md](open-questions.md).
 
 ## Sources

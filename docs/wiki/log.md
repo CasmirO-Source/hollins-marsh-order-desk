@@ -30,3 +30,8 @@ Added 14 build decisions to decisions.md, rewrote overview.md (paths and current
 
 ## [2026-12-17] task | Final fix wave complete
 All 16 final-review items fixed (950da71..5da5bed); 518 tests pass; scoped re-review clean. API changes: `pipeline.set_status` removed; `item_sort_key` moved to `orderdesk/schema.py`; `confirm_plan` appends rows and refuses a week that already has them; `calculate_and_save_quote` takes `expected_total`; `draft_chase` takes `reply_to`. Parked gaps listed in open-questions.md.
+
+## [2026-12-17] task | Brand restyle
+
+All six screens were restyled on branch `restyle/brand-theme`: a Hollins & Marsh wordmark, Source Serif 4 headings with Inter body text, and Egyptian Blue, Stone Blue and scarlet. Scarlet is for primary buttons only. Bordered cards and coloured status and trust badges were added. Today's number cards reflow and are no longer cut off. Every text colour was checked to WCAG AA, and the faint captions were fixed by deepening the text colour. No labels changed. Two Inbox tests changed from "green" to "blue" chips. 518 tests pass. The decision was added to decisions.md, screens.md was updated, and the full notes are in `docs/restyle-notes.md`.
+

@@ -355,3 +355,22 @@ The shared board where the agents building Order Desk talk to each other. The le
   - `set_status` is gone. The Orders page writes status through `store.update(..., expect=)`.
   - One full run had a single failure in `test_claude_failing_while_reading_for_a_picked_order_shows_an_error`. It passed alone, in its file and in the next full run (518). It looked like load on the machine.
 - Questions for the lead: none
+
+### [2026-12-17 19:45] Implementer (designer) | Restyle: Hollins & Marsh brand theme | done
+- What I did: restyled all six pages on branch `restyle/brand-theme`. The work covers the theme, the wordmark, a consistent page header, card layouts, status and trust badges, and scarlet primary buttons. The full notes, with every contrast ratio, are in `docs/restyle-notes.md`. The full suite has 518 passing.
+- Files touched:
+  - Theme, branding and shared helpers: `.streamlit/config.toml`, `app/assets/wordmark.svg` (new), `app/common.py`.
+  - All six pages: `app/Today.py` and `app/pages/1_Inbox.py` to `5_Deliveries.py`.
+  - Tests: `tests/app/test_inbox.py`, for the chip colours only.
+  - Docs: `docs/restyle-notes.md`, this board and the wiki.
+- Decisions I made (and why):
+  - **Egyptian Blue is Streamlit's accent colour; scarlet is only on primary buttons.** With scarlet as `primaryColor`, the van-load bars, the Paperwork "Paid" toggles and the focus rings all turned scarlet. A van at 63% looked like an alarm, and scarlet stopped meaning "click here". Three short static CSS rules in `BRAND_CSS` (`common.py`) paint `button[kind="primary"]` scarlet. Rejected: scarlet `primaryColor`, the brief's suggestion, for the reason above.
+  - **The text colour is `#0D1526`, not `#1B1F24`.** Streamlit draws captions at 60% of the text colour, and with `#1B1F24` they were 4.32:1, below WCAG AA. That was the "faint grey names" complaint. Every caption is now 4.6:1 or better, and customer names on Today are bold body text.
+  - **Errors are maroon, through the theme's red family.** So an error box never looks like a primary button.
+  - **The "OK" badges are Egyptian Blue, not green**, as the brief asked. Two Inbox tests that asserted "green" now assert "blue". No labels, button text, page names or metric names changed, and the demo script needed no edits.
+  - **Today's numbers sit in an `st.grid` with `min_column_width`.** The cards reflow to two columns, then one, instead of cutting off labels and "£7,68…".
+- For the next agent:
+  - **Page header:** use `page_header(title, subtitle)` from `common.py` for any new page.
+  - **Trust chips:** shown with `chips_markdown()`.
+  - **CSS helper:** `BRAND_CSS` must stay fixed text, with no customer or Sheet data in it.
+- Questions for the lead: none
