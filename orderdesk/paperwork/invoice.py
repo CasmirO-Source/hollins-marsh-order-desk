@@ -1,0 +1,130 @@
+"""Quotes and invoices. Every figure comes from `build_quote`, never typed, never AI."""
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from orderdesk.config import today
+from orderdesk.paperwork.pdf import line, money, new_pdf, safe_text, to_bytes
+from orderdesk.rules.catalogue import Catalogue
+from orderdesk.rules.pricing import Quote, build_quote, check_invoice_allowed
+from orderdesk.store.base import Store
+
+ZERO = Decimal("0.00")
+
+
+@dataclass
+class InvoiceResult:
+    invoice_no: str
+    quote: Quote
+    deposit_applied: Decimal
+    balance_due: Decimal
+    pdf: bytes
+
+
+def _load_order(store: Store, order_id: str) -> "tuple[dict, dict, list[dict], list[dict]]":
+    """The order, its customer, its items (in item order) and its adjustments."""
+    order = next(row for row in store.read("Orders") if row["order_id"] == order_id)
+    customer = next((row for row in store.read("Customers") if row["customer_id"] == order["customer_id"]), {})
+    items = sorted((row for row in store.read("OrderItems") if row["order_id"] == order_id),
+                   key=lambda row: row["item_no"])
+    adjustments = [row for row in store.read("OrderAdjustments") if row["order_id"] == order_id]
+    return order, customer, items, adjustments
+
+
+def _quote_for(store: Store, order, items, adjustments) -> Quote:
+    return build_quote(order, items, adjustments, Catalogue.from_rows(store.read("Catalogue")))
+
+
+def _money_value(amount: Decimal) -> float:
+    """What we write to the Sheet: a plain number with 2 decimal places."""
+    return round(float(amount), 2)
+
+
+def calculate_and_save_quote(store: Store, order_id: str) -> Quote:
+    """Work out the quote and store its total on the order.
+
+    `IncompleteSpec` and `NeedsBespokePrice` are left to propagate: the page shows them.
+    `expect` is the total we just read, so we refuse to overwrite a change made meanwhile.
+    """
+    order, _customer, items, adjustments = _load_order(store, order_id)
+    quote = _quote_for(store, order, items, adjustments)
+    store.update("Orders", {"order_id": order_id},
+                 {"quote_total_inc_vat": _money_value(quote.total)},
+                 expect={"quote_total_inc_vat": order["quote_total_inc_vat"]})
+    return quote
+
+
+def _lines_table(pdf, quote: Quote) -> None:
+    for quote_line in quote.lines:
+        pdf.cell(130, 6, safe_text(quote_line.description))
+        pdf.cell(0, 6, money(quote_line.amount_ex_vat), align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+
+
+def _total_row(pdf, label: str, amount, bold: bool = False) -> None:
+    pdf.set_font("Helvetica", "B" if bold else "", 10)
+    pdf.cell(130, 6, label)
+    pdf.cell(0, 6, money(amount), align="R", new_x="LMARGIN", new_y="NEXT")
+
+
+def quote_pdf(order: dict, customer: dict, quote: Quote) -> bytes:
+    """A quote to send the customer: lines, VAT and total."""
+    pdf = new_pdf(f"Quote for order {order['order_id']}")
+    line(pdf, f"Customer: {customer.get('name') or '-'}")
+    pdf.ln(3)
+    _lines_table(pdf, quote)
+    _total_row(pdf, "Net", quote.net)
+    _total_row(pdf, "VAT at 20%", quote.vat)
+    _total_row(pdf, "Total", quote.total, bold=True)
+    return to_bytes(pdf)
+
+
+def invoice_pdf(order: dict, customer: dict, quote: Quote, invoice_no: str,
+                issued: date, deposit: Decimal) -> bytes:
+    """An invoice: the quote lines, then deposit paid and balance due."""
+    pdf = new_pdf(f"Invoice {invoice_no}")
+    line(pdf, f"Order: {order['order_id']}   Issued: {issued.isoformat()}")
+    line(pdf, f"Customer: {customer.get('name') or '-'}")
+    pdf.ln(3)
+    _lines_table(pdf, quote)
+    _total_row(pdf, "Net", quote.net)
+    _total_row(pdf, "VAT at 20%", quote.vat)
+    _total_row(pdf, "Total", quote.total, bold=True)
+    _total_row(pdf, "Deposit paid", deposit)
+    _total_row(pdf, "Balance due", max(quote.total - deposit, ZERO), bold=True)
+    pdf.ln(6)
+    line(pdf, "Payment within 14 days.")
+    line(pdf, "Bank details on request.")
+    return to_bytes(pdf)
+
+
+def create_invoice(store: Store, order_id: str) -> InvoiceResult:
+    """Invoice an order once. A second call redraws the PDF and changes nothing else.
+
+    The quote is rebuilt from the rules here, so the invoice lines and the
+    stored total always come from the same calculation.
+    """
+    order, customer, items, adjustments = _load_order(store, order_id)
+    quote = _quote_for(store, order, items, adjustments)
+    check_invoice_allowed(order, quote)  # raises QuoteMismatch before anything is written
+
+    existing = next((row for row in store.read("Invoices") if row["order_id"] == order_id), None)
+    if existing:
+        invoice_no = existing["invoice_no"]
+        issued = date.fromisoformat(existing["issued"])
+        deposit = Decimal(str(existing["deposit_applied"] or 0))
+    else:
+        issued = today()
+        invoice_no = store.next_id("Invoices", "invoice_no", f"INV-{issued.year}-", 4)
+        deposit = Decimal(str(order["deposit_paid"] or 0))  # blank deposit means 0
+        balance = max(quote.total - deposit, ZERO)
+        store.append("Invoices", [{
+            "invoice_no": invoice_no, "order_id": order_id, "issued": issued.isoformat(),
+            "net": _money_value(quote.net), "vat": _money_value(quote.vat),
+            "total": _money_value(quote.total), "deposit_applied": _money_value(deposit),
+            "balance_due": _money_value(balance), "paid": "no"}])
+        store.update("Orders", {"order_id": order_id}, {"status": "Invoiced"})
+
+    balance = max(quote.total - deposit, ZERO)
+    pdf = invoice_pdf(order, customer, quote, invoice_no, issued, deposit)
+    return InvoiceResult(invoice_no, quote, deposit, balance, pdf)

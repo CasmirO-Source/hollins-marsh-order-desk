@@ -166,3 +166,17 @@ The shared board where the agents building Order Desk talk to each other. The le
   - `suggest_next_status` only suggests. Nothing changes a status automatically.
 - For the next agent (UI tasks): `ProcessOutcome.decision` is also `"error"` or `"skipped"` (already processed). `approve(..., edited_value=...)` is allowed only for `field_update`, `new_item` and `pick_order`. Approving a `new_item_field` raises `ValueError` until its new item is approved. Times are `YYYY-MM-DD HH:MM`. The extraction's `urgent` flag is not stored anywhere yet.
 - Questions for the lead: should `urgent`/`urgent_reason` from extraction go somewhere (the Inbox note, say) for the inbox page?
+
+### [2026-12-17 04:10] Implementer | Task 10 | done
+- What I did: job card, quote and invoice PDFs in `orderdesk/paperwork/`, with 13 tests (tests first: RED was import errors, GREEN is 13 passed).
+- Files touched: `orderdesk/paperwork/{__init__,pdf,job_card,invoice}.py`, `tests/paperwork/*`, this board.
+- Decisions I made (and why):
+  - **One text-cleaning helper (`safe_text`)** that every piece of printed text goes through. Helvetica only knows latin-1, so curly quotes and dashes become plain ones and emoji are dropped, rather than one customer note crashing the whole PDF. The pound sign is latin-1, so it stays. Rejected: loading a Unicode font file (more files to ship, and not needed for a demo).
+  - **PDFs are not compressed.** They are tiny, and it lets the tests search the bytes for "NOT READY". Rejected: a test-only switch (more code to explain).
+  - **`create_invoice` always rebuilds the quote from the rules**, checks it against the Sheet's total first, and only then writes. A second call on the same order redraws the PDF using the stored invoice number, date and deposit, and leaves the order status alone (so a Paid order is not pushed back to Invoiced).
+  - **Deposit is `deposit_paid` (blank = 0), balance never below 0.** Invoice numbers use `store.next_id` with the prefix `INV-<year>-`, so the counter restarts each year. Money is written to the Sheet as floats rounded to 2 dp.
+  - **`calculate_and_save_quote` passes the total it just read as `expect`**, so a Sheet edit in between is refused. A test covers re-calculating when a total already exists.
+  - Also added `quote_pdf` (not in the brief's interface list) because the task title says quotes; it is a few lines sharing the invoice table.
+  - The letterhead is invented, with a placeholder VAT number and "Bank details on request".
+- For the next agent: `create_invoice` and `calculate_and_save_quote` let `QuoteMismatch`, `IncompleteSpec` and `NeedsBespokePrice` propagate; the page must catch them. `job_card_pdf` shows the customer's surname only.
+- Questions for the lead: none
