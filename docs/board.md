@@ -335,3 +335,23 @@ The shared board where the agents building Order Desk talk to each other. The le
   - **A blank item number no longer crashes the Paperwork page.** Items are sorted by number, and blank or hand-typed numbers go last.
   - The deleted-order test now deletes the second stop, which records the known partial booking in `confirm_plan`. When the planner is fixed, that test will fail and should then be updated.
 - Questions for the lead: none
+
+### [2026-12-17 18:50] Implementer | Final fix wave (16 items from the whole-branch review) | done
+- What I did: fixed all 16 items in priority order, test first, one commit per item or small group (950da71..bff35a3 plus this post). The full suite went from 479 to 518 passing. The demo script and README now match the app.
+- Files touched: `orderdesk/config.py`, `orderdesk/store/sheets.py`, `orderdesk/store/local.py`, `orderdesk/pipeline.py`, `orderdesk/schema.py`, `orderdesk/ai/match.py`, `orderdesk/ai/draft.py`, `orderdesk/paperwork/invoice.py`, `orderdesk/delivery/planner.py`, `app/common.py`, `app/back_office.py`, the Inbox, Orders, Paperwork and Deliveries pages, their tests, `README.md`, `docs/demo-script.md`, this board.
+- Decisions I made (and why):
+  - **`today()` loads `.env` itself.** The pages ask for the date before anything else has read `.env`, so the first screen after `streamlit run` showed the real date. `load_dotenv()` never overrides a variable that's already set, so the tests' fixed date still wins.
+  - **Google's rate limit:** gspread's `BackOffHTTPClient` waits and retries on 429 and 408. If even the "error" mark can't be written, the message stays unprocessed and the batch carries on.
+  - **Calculate quote asks before changing an agreed price.** The page passes the total it showed as `expect`. Before, the check compared the Sheet with itself, so it could never catch anything. Past "Quoted", a different total needs the tick "Change the agreed total from £X to £Y". The tick's key holds both figures, so if either changes, the tick is cleared. Rejected: a confirm inside the rules function, because the person is the one who must agree, and the page is where they are.
+  - **Only a suggestion that passed the catalogue check counts as "being decided".** Stiffkey Blue can't be approved, so the chase asks for a colour straight away and offers ours. The item card still shows it as "waiting for approval", because it is still in the Inbox.
+  - **`confirm_plan` reads Orders once and skips missing or changed orders before any write.** It appends rows instead of replacing the whole tab, and it refuses a week that already has rows. I read "nothing is booked" in the review as "nothing booked without its Deliveries row". A deleted order is skipped and named, and the rest are booked, the same as a changed order. Rejected: cancelling the whole plan because one order is gone.
+  - **A low-confidence `existing_order` becomes `unsure`.** The pick-order card shows Claude's guess and its reason (spec 6.5.1).
+  - **The chase replies to whoever wrote.** It does this only on an existing order. A new enquiry's writer is the new customer.
+  - **Invoices:** the rules now move the status from Delivered to Invoiced with `expect`, before the Invoices row is added, so a refusal leaves nothing behind. Ticking "paid" moves Invoiced to Paid (and back), with `expect`, so a status someone set by hand is left alone.
+  - **`plain()` on every remaining piece of Sheet text shown through Markdown**, including the saved quote total. The figures the rules work out are always numbers, so they aren't escaped.
+  - **LocalStore marks text starting with "=" as text** (`cell.data_type = "s"`), so the README caveats about the workbook are gone.
+- For the next agent:
+  - `item_sort_key` now lives in `orderdesk/schema.py`. The pricing rules still call `int(item_no)`, so an order with a blank item number sorts without crashing but can't be priced yet (TypeError).
+  - `set_status` is gone. The Orders page writes status through `store.update(..., expect=)`.
+  - One full run had a single failure in `test_claude_failing_while_reading_for_a_picked_order_shows_an_error`. It passed alone, in its file and in the next full run (518). It looked like load on the machine.
+- Questions for the lead: none
