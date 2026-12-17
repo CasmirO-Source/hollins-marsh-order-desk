@@ -36,6 +36,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Google Apps Script:** Google's JavaScript for adding menus and buttons inside Google Sheets.
 - **Google service account:** a robot Google account the app uses to read and write the Sheet, so it doesn't need your personal login. Its key is a JSON file kept out of git.
 - **gspread:** a Python library for reading and writing Google Sheets.
+- **Haversine distance:** the straight-line distance between two points on a globe, worked out from latitude and longitude. The planner multiplies it by 1.3 to allow for roads.
 - **Header row:** the first row of a Sheet tab, holding the column names. The app finds columns by these names, not by position.
 - **Interface:** an agreed list of things a piece of code can do (read, append, update), so other code can use it without knowing how it works inside.
 - **Job card:** the workshop's instruction sheet for an order: every measurement and finish, no prices.
@@ -51,6 +52,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Normalise:** put data into one standard form so it can be compared, for example writing every UK phone number as digits starting with 0.
 - **OBS:** free screen-recording software, used to record the video with the screen on top and your face at the bottom.
 - **openpyxl:** a Python library for reading and writing Excel (`.xlsx`) files.
+- **Payload:** the maximum weight a van may carry.
 - **Prompt / system prompt:** the written instructions sent to Claude. The system prompt is the fixed part that sets the rules; the customer's message goes in separately.
 - **Prompt caching:** a Claude API feature that remembers the unchanging start of a request (instructions, catalogue) so repeated calls are cheaper and faster.
 - **Prompt injection:** text hidden in content the AI reads (such as "ignore previous instructions") that tries to make it do something else. Defended by telling Claude to treat messages as data and wrapping each one in its own tag.
@@ -63,6 +65,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Regex (regular expression):** a compact pattern for matching text, used here to spot a number and a unit like "60cm" or "24 inches".
 - **requirements.txt:** the list of Python packages (and versions) the project needs, so anyone can install the same set.
 - **Round half up:** rounding where .5 always goes up (609.6 to 610, 2.5 to 3). Python's built-in round() sends .5 to the nearest even number instead, so the app uses its own rule.
+- **Route optimisation:** software that searches for the best possible route across many stops. Deliberately not used here; simple, explainable rules are enough for this size of business.
 - **Schema:** the written-down structure of the data: every Sheet tab, its columns and their types, kept in one file (`orderdesk/schema.py`) so all parts of the app agree.
 - **SDK (Software Development Kit):** a ready-made library for using an API; here the `anthropic` Python package.
 - **Smoke test:** a quick real-world run (here, real Claude on a few messages) to check nothing is obviously broken.
@@ -73,6 +76,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Sub-agent:** a helper agent started by the lead for one task, with a fresh, empty memory.
 - **Subagent-driven development:** a way of building where, for each task, a fresh implementer agent builds it and a fresh reviewer agent checks it, with fixes until it passes.
 - **Superpowers:** a collection of Claude Code skills for a disciplined workflow (brainstorming, planning, test-driven development, review).
+- **Tail-lift:** a powered platform on the back of a van (here, the Luton) for lifting heavy items like stone-topped units.
 - **Test-driven development (TDD), test-first:** writing a failing test first, then the code to make it pass, so every rule is proven to work.
 - **Token:** the small chunks of text (roughly three-quarters of a word) that Claude reads and writes. API costs are charged per token.
 - **Trust rule:** this project's core principle: AI reads and drafts, fixed rules do the maths, a person approves.

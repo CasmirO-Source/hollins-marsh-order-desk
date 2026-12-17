@@ -19,6 +19,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - The "80 emails" fix: a known sender with one open order is matched by plain code, free and instant; Claude only sees the hard cases and can only pick from orders it's given. (15)
 - Chase drafts ask only for what's missing, offering real catalogue options; "Ask about this order" answers from that order only and cites the messages. (15)
 - Job cards with every measurement and no prices, plus a NOT READY banner; invoices printed from the pricing rules, never typed. (16)
+- Delivery planner: a week's van plan in seconds, using an office manager's rules (space, weight, tail-lift, drivers' days, nearest stop first). Sam can move orders and gets warnings, not errors. (17)
 - What I made: Order Desk (fill in once built).
 
 ## 2. How you worked: tools, steps, choices
@@ -40,9 +41,11 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Best review story: the reviewer found a crash on missing sign-in, no defence against "ignore previous instructions", and messages that could impersonate each other. All fixed with tests. (14)
 - "The code does the easy 80% for free; Claude only sees what a rule can't settle." (15)
 - The reviewer caught that re-printing an old invoice could quietly show new figures. Now it refuses and asks: "an invoice is a legal document". (16)
+- Testing showed the only tail-lift van never got a driver, so the heavy stone-top order could never ship. The driver rule was fixed. (17)
 
 ## 3. What you'd do next with Sam, given another week
 
 - Connect real channels (Gmail, WhatsApp Business, Instagram) to feed the Inbox tab. (05)
+- Use a real routing service with live traffic for the delivery planner, if the simple rules turn out not to be enough. (17)
 - Later, if ever: move off the Sheet to a proper database, only if the team wants to. (05)
 - (More to add once the build is done.)

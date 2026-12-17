@@ -37,6 +37,7 @@ The scribe agent keeps it. It is built from the storyboard (`docs/board.md`), th
 | 14 | 2026-12-17 | [Task 7: how the app talks to Claude](14-task7-talking-to-claude.md) |
 | 15 | 2026-12-17 | [Task 8: matching messages, reading decisions, drafting chases, answering questions](15-task8-match-extract-draft-ask.md) |
 | 16 | 2026-12-17 | [Task 10: job cards, quotes and invoices as PDFs](16-task10-job-cards-quotes-invoices.md) |
+| 17 | 2026-12-17 | [Task 11: the delivery planner](17-task11-delivery-planner.md) |
 
 Entries follow the order tasks were finished, not task numbers: some tasks run in parallel.
 
