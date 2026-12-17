@@ -17,7 +17,7 @@ Your Sheet stays the database. The team can keep working in it as they do now: b
 | Page | What it does |
 |---|---|
 | Today | What needs a person this morning: changes waiting for approval, urgent messages, orders waiting on customers, orders ready to quote, deliveries this week, unpaid invoices. |
-| Inbox & approvals | Reads new messages, then shows each one next to its suggested changes, with the customer's words highlighted and three checks: how sure Claude is, the catalogue check, and whether the quoted words really are in the message. |
+| Inbox | Reads new messages, then shows each one next to its suggested changes, with the customer's words highlighted and three checks: how sure Claude is, the catalogue check, and whether the quoted words really are in the message. |
 | Orders | Search by name, order number, postcode or phone. One page per order: status, each item's details (confirmed, waiting for approval or missing), what's still needed from the customer, a chase draft, the quote, a timeline of every message and change, and an "Ask about this order" box. |
 | Paperwork | Job card and invoice PDFs from the Sheet. An invoice is blocked if the total typed in the Sheet is more than £1 away from what the price list gives. |
 | Commissions | Each partner's commission for a month, from paid invoices, with a downloadable statement. |
@@ -26,7 +26,7 @@ Your Sheet stays the database. The team can keep working in it as they do now: b
 ### Screenshots (to add before sending)
 
 1. Today, on a fresh seed.
-2. Inbox & approvals: one message with its highlighted quotes and suggestion checks.
+2. Inbox: one message with its highlighted quotes and suggestion checks.
 3. A colour that isn't in the catalogue, flagged "Not in the catalogue".
 4. An order page: items, missing details, timeline, and an answer from "Ask about this order".
 5. Paperwork: the invoice for HM-1015 blocked because the Sheet total is £40 out.
@@ -99,7 +99,7 @@ The seed command's `--store` says where the demo data goes, and `STORE` says wha
 .venv/bin/python -m pytest
 ```
 
-The tests never touch the internet: Claude and Google are replaced by fakes, so they're free and give the same result every time. The full run takes about a minute and a quarter.
+The tests never touch the internet: Claude and Google are replaced by fakes, so they're free and give the same result every time. Nearly five hundred tests run in a minute or two.
 
 The accuracy check runs the real Claude over 24 hand-labelled messages (`data/golden/cases.jsonl`) and compares its answers with the right ones:
 

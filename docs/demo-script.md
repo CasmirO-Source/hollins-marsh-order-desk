@@ -8,7 +8,6 @@ How to read it:
 
 - **Show / click** is what's on screen. Words in "quotes" are on-screen labels.
 - **Say** is a line you can read or put in your own words. Your own words will sound better.
-- **(check on screen)** marks wording on the Orders, Paperwork, Commissions and Deliveries pages, which were still being built when this was written. Check those labels in the rehearsal and fix this script.
 - For more lines and the stories behind each step, see [journal/video-notes.md](journal/video-notes.md) and the "Say it on camera" line at the end of each [journal](journal/README.md) entry. This script doesn't repeat them.
 
 How it maps to the brief's three parts:
@@ -22,15 +21,16 @@ How it maps to the brief's three parts:
 ## Before you record
 
 1. **Fill in the accuracy result.** Run `.venv/bin/python -m evals.run_eval` once. It shows a rough cost and asks before spending anything. Copy the numbers from the report in `evals/results/` into section 4 below and into the README.
-2. **Rehearse once, all the way through,** with a timer. Note how long "Process new messages" takes for all 30 messages, and fix every "(check on screen)" label in this script.
+2. **Rehearse once, all the way through,** with a timer. Note how long "Process new messages" takes for all 30 messages.
 3. **Check Sophie's chase in the rehearsal.** After you reject her Stiffkey Blue (section 3), open her order (HM-1008), click "Draft a new chase" and check that the draft offers colours from our own range. Why the order matters: while her suggestion is still pending, the app counts her paint colour as "being decided", so a chase drafted then isn't given our colours. Once it's rejected, the colour counts as missing again and the new draft gets them. If the draft doesn't offer our colours, drop that sentence from section 3.
 4. **Reset the data after the rehearsal,** so the inbox is fresh again (30 new messages, M-00251 to M-00280):
    - Google Sheet: `.venv/bin/python -m orderdesk.seed --store sheets --reset`
    - or local workbook: `.venv/bin/python -m orderdesk.seed --store local --reset`
 5. **Check the settings:** `.env` has `ORDERDESK_TODAY=2026-12-16`, so the app's "today" matches the invented data. Claude is signed in: `ant models list` works.
 6. **Start the app** with `.venv/bin/streamlit run app/Today.py` and leave it on the Today page. If you use the Google Sheet, keep it open in a second browser tab.
-7. **Open in your editor:** `docs/board.md` and `docs/journal/README.md`, for section 4.
-8. **OBS:** screen on top, camera at the bottom; check the microphone level; close notifications and other tabs; zoom the browser so the text is readable on a laptop screen.
+7. **Don't click anything while "Process new messages" runs,** because Streamlit stops the run. Wait for the last message in the log.
+8. **Open in your editor:** `docs/board.md` and `docs/journal/README.md`, for section 4.
+9. **OBS:** screen on top, camera at the bottom; check the microphone level; close notifications and other tabs; zoom the browser so the text is readable on a laptop screen.
 
 ---
 
@@ -61,7 +61,7 @@ How it maps to the brief's three parts:
 
 ### Reading the inbox (1:40 to 2:20)
 
-**Click:** "Inbox & approvals" in the sidebar, then "Process new messages".
+**Click:** "Inbox" in the sidebar, then "Process new messages".
 
 **Show:** the progress bar and the log of each message as it's read. Point at "AI cost this session" under the button.
 
@@ -110,43 +110,43 @@ How it maps to the brief's three parts:
 
 ### One order on one page (3:45 to 4:30)
 
-**Click:** "Orders", then type "Lambert" in "Search" and open HM-1008 (check on screen).
+**Click:** "Orders", then type "Lambert" in "Search" and open HM-1008.
 
-**Show:** the items with each detail marked confirmed, waiting for approval or missing (paint colour now shows as missing), the "Still needed from the customer" list, and the timeline (check on screen).
+**Show:** the items with each detail marked confirmed, waiting for approval or missing (paint colour now shows as missing), the "Still needed from the customer" list, and the timeline.
 
-**Click:** "Draft a new chase" (check on screen).
+**Click:** "Draft a new chase".
 
 **Say:**
 > Here's Sophie's whole order on one page: what's confirmed, what's waiting, and what's missing. Claude has drafted a chase that only asks for what's missing, and offers colours we actually make. Someone edits it, sends it from Instagram and marks it as sent. The app never sends anything itself.
 
-**Click:** under "Ask about this order", type in "Question": *Has she decided on a paint colour yet?* Then click "Ask" (check on screen).
+**Click:** under "Ask about this order", type in "Question": *Has she decided on a paint colour yet?* Then click "Ask".
 
 **Say:**
 > And instead of reading eighty emails, you can just ask. It answers from this order only, and shows which messages it used.
 
 ### The invoice check (4:30 to 5:05)
 
-**Click:** "Paperwork", choose HM-1015 and click "Invoice (PDF)" (check on screen). This is Laura Finch's order: her email this morning (M-00266) asks for her final invoice.
+**Click:** "Paperwork", choose HM-1015 and click "Invoice (PDF)". This is Laura Finch's order: her email this morning (M-00266) asks for her final invoice.
 
-**Show:** the invoice is refused, with both figures: the Sheet says £6,886.00, the price list gives £6,846.00 (check on screen).
+**Show:** the invoice is refused, with both figures: the Sheet says £6,886.00, the price list gives £6,846.00.
 
 **Say:**
 > Laura has asked for her final invoice. But the total typed in the Sheet is forty pounds more than the price list gives. So the app stops, shows both figures, and a person decides. No AI touches the money: quotes and invoices come from the same price rules, so they always agree.
 
 ### Planning deliveries (5:05 to 5:35)
 
-**Click:** "Deliveries", choose 2027-W01 in "Week", then "Plan this week" (check on screen).
+**Click:** "Deliveries", choose 2027-W01 in "Week", then "Plan this week".
 
-**Show:** the 11 orders spread over the vans and days (on the seed data, Monday and Tuesday, each with a Transit and the Luton), each van's driver, load and stops, and HM-1017 on the Luton (check on screen).
+**Show:** the 11 orders spread over the vans and days (on the seed data, Monday and Tuesday, each with a Transit and the Luton), each van's driver, load and stops, and HM-1017 on the Luton.
 
 **Say:**
 > The first week of January has eleven orders ready. The planner fills the vans day by day, area by area, within their space and weight limits, with a driver who works that day. Charlotte's heavy stone top only goes on the Luton with the tail-lift. Simple rules you can follow, and you can move things around.
 
 ### Commissions (5:35 to 6:00)
 
-**Click:** "Commissions", then choose December 2026 in "Month" (check on screen).
+**Click:** "Commissions", then choose December 2026 in "Month".
 
-**Show:** Studio Fenwick Interiors £187.10 on HM-1020, and The Tiled House £228.41 on HM-1023 (check on screen). Hazel's email is M-00273, about HM-1016.
+**Show:** Studio Fenwick Interiors £187.10 on HM-1020, and The Tiled House £228.41 on HM-1023. Hazel's email is M-00273, about HM-1016.
 
 **Say:**
 > Commissions come from paid invoices, at each partner's rate. Hazel asked us to make sure she's down as the referrer on the Kumar job. She is, but it isn't on her statement yet. Commission counts once the invoice is paid, and that order has the same forty-pound problem, so its invoice can't go out yet.
@@ -162,7 +162,7 @@ How it maps to the brief's three parts:
 >
 > Two catches I liked. The reviewer noticed nothing told Claude to treat a message like "ignore previous instructions" as just text, so now every message is fenced off and read, never obeyed. And it found that reprinting an old invoice could quietly show different figures, so now it stops and asks a person.
 >
-> The tests fake Claude and Google, so about four hundred of them run in about a minute, for free.
+> The tests fake Claude and Google, so nearly five hundred of them run in a minute or two, for free.
 
 (Check the test count on the day: it's the number on the last line of the test run.)
 
@@ -200,7 +200,7 @@ How it maps to the brief's three parts:
 
 ## What's left out, and why
 
-- **Hannah's message from Rob's phone (M-00251)** shows the app saving a new number on a customer. It's a good story but costs another 20 seconds; use it if the rehearsal runs short.
+- **Hannah's message from Rob's phone (M-00251):** Claude matches an unknown number to Hannah because she signs her name; the app rightly doesn't save Rob's number as hers. It's a good story but costs another 20 seconds; use it if the rehearsal runs short.
 - **Ben Carter's taps and waste (M-00265):** if you're ahead of time, click "Approve all safe ones" on it. It approves only changes where Claude is sure, the value is in the catalogue and the words were found.
 - **The 25-messages-per-order assumption** and the invented data's real figures (a median order of about £3,760) are in the README, not the video.
 
