@@ -22,8 +22,8 @@ How it maps to the brief's three parts:
 
 1. **Fill in the accuracy result.** Run `.venv/bin/python -m evals.run_eval` once. It shows a rough cost and asks before spending anything. Copy the numbers from the report in `evals/results/` into section 4 below and into the README.
 2. **Rehearse once, all the way through,** with a timer. Note how long "Process new messages" takes for all 30 messages.
-3. **Check Sophie's chase in the rehearsal.** After you reject her Stiffkey Blue (section 3), open her order (HM-1008), click "Draft a new chase" and check that the draft offers colours from our own range. Why the order matters: while her suggestion is still pending, the app counts her paint colour as "being decided", so a chase drafted then isn't given our colours. Once it's rejected, the colour counts as missing again and the new draft gets them. If the draft doesn't offer our colours, drop that sentence from section 3.
-4. **Reset the data after the rehearsal,** so the inbox is fresh again (30 new messages, M-00251 to M-00280):
+3. **Check Sophie's chase in the rehearsal.** After "Process new messages", open her order (HM-1008) and check that the chase drafted for her message (M-00255) offers colours from our own range. A colour we don't make never counts as "being decided", so the chase asks for it straight away. If the draft doesn't offer our colours, drop that sentence from section 3.
+4. **Reset the data after the rehearsal,** so the inbox is fresh again (30 new messages, M-00251 to M-00280) and HM-1015 and HM-1016 keep their £40 gap:
    - Google Sheet: `.venv/bin/python -m orderdesk.seed --store sheets --reset`
    - or local workbook: `.venv/bin/python -m orderdesk.seed --store local --reset`
 5. **Check the settings:** `.env` has `ORDERDESK_TODAY=2026-12-16`, so the app's "today" matches the invented data. Claude is signed in: `ant models list` works.
@@ -129,6 +129,8 @@ How it maps to the brief's three parts:
 **Click:** "Paperwork", choose HM-1015 and click "Invoice (PDF)". This is Laura Finch's order: her email this morning (M-00266) asks for her final invoice.
 
 **Show:** the invoice is refused, with both figures: the Sheet says £6,886.00, the price list gives £6,846.00.
+
+**Don't** press "Calculate quote" on HM-1015 or HM-1016 on camera. Both are delivered, so the app first asks you to tick "Change the agreed total from £6,886.00 to £6,846.00" (HM-1016 shows its own figures). Don't tick it: that would close the £40 gap this section and the Commissions section rely on.
 
 **Say:**
 > Laura has asked for her final invoice. But the total typed in the Sheet is forty pounds more than the price list gives. So the app stops, shows both figures, and a person decides. No AI touches the money: quotes and invoices come from the same price rules, so they always agree.
