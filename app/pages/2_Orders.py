@@ -14,7 +14,7 @@ Three rules hold on this page:
 """
 
 from datetime import datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 import streamlit as st
 
@@ -159,6 +159,9 @@ def calculate_quote(order_id: str, shown_total: float | None) -> None:
         problem("quote", f"Item {error.item_no} is wider than our widest standard size, so a person must price it.")
     except ValueError as error:  # e.g. a misspelt product typed into the Sheet
         problem("quote", f"Can't price this order: {error}. Correct it in the Sheet, then try again.")
+    except InvalidOperation:  # e.g. "forty pounds" typed in an adjustment's amount
+        problem("quote", "Can't price this order: one of its money cells in the Sheet (an adjustment's amount "
+                         "or the quote total) isn't a plain number. Correct it in the Sheet, then try again.")
     except StaleWrite:
         problem("quote", CHANGED_IN_SHEET)
     except RowNotFound:
@@ -174,7 +177,7 @@ def price_now(order: dict, items: list[dict], adjustments: list[dict]):
     """What the rules give for the order right now, or None if they can't price it yet. Reading only."""
     try:
         return build_quote(order, items, adjustments, catalogue())
-    except (IncompleteSpec, NeedsBespokePrice, ValueError):
+    except (IncompleteSpec, NeedsBespokePrice, ValueError, InvalidOperation):
         return None
 
 

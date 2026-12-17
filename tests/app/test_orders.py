@@ -352,6 +352,21 @@ def test_calculate_quote_refuses_when_the_total_changed_after_the_page_showed_it
     assert the_order(store)["quote_total_inc_vat"] == 2200
 
 
+def test_a_money_cell_that_is_not_a_number_gets_a_plain_message(make_store, open_page):
+    adjustment = {"adjustment_id": "A-0001", "order_id": "HM-1001", "description": "Cut-out",
+                  "amount_ex_vat": "forty pounds", "reason": "Pipes"}  # typed by hand in the Sheet
+    store = one_order(make_store, Orders=[{**ORDER, "quote_total_inc_vat": 2144.40}], OrderAdjustments=[adjustment])
+    app = open_order(open_page, store)
+    assert not app.exception
+    assert "The lines can't be shown until the order can be priced." in all_text(app)
+
+    app.button(key="calculate_quote").click().run()
+
+    assert not app.exception
+    assert "isn't a plain number" in warnings(app)
+    assert the_order(store)["quote_total_inc_vat"] == 2144.40
+
+
 def test_adjustment_form_appends_a_row(make_store, open_page):
     store = one_order(make_store)
     app = open_order(open_page, store)

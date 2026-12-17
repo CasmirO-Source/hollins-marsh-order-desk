@@ -56,3 +56,12 @@ def test_required_fields_depend_on_the_product():
         assert schema.required_fields_for(product) == [f for f in schema.REQUIRED_FIELDS if f not in basin_fields]
     assert schema.required_fields_for("") == schema.REQUIRED_FIELDS  # unknown: ask for everything
     assert schema.required_fields_for("Hot tub") == schema.REQUIRED_FIELDS
+
+
+def test_coerce_currency_formatted_cells():
+    """Someone formats a money column as currency in the Sheet, or types the pound sign."""
+    assert coerce_row("Orders", {"quote_total_inc_vat": "£1,234.50"})["quote_total_inc_vat"] == 1234.50
+    assert coerce_row("Orders", {"quote_total_inc_vat": " £6,886.00 "})["quote_total_inc_vat"] == 6886.00
+    assert coerce_row("OrderAdjustments", {"amount_ex_vat": "-£40"})["amount_ex_vat"] == -40
+    assert coerce_row("OrderItems", {"width_mm": "1,200"})["width_mm"] == 1200
+    assert coerce_row("Orders", {"quote_total_inc_vat": "£ forty"})["quote_total_inc_vat"] == "£ forty"  # kept to fix

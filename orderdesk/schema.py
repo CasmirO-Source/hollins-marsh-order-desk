@@ -95,7 +95,9 @@ def _number(value, as_int):
     if text == "":
         return None
     try:
-        number = float(text)
+        # A column formatted as currency comes back as "£1,234.50": drop the
+        # pound sign and the thousands commas before reading the number.
+        number = float(text.replace("£", "").replace(",", ""))
     except ValueError:
         return text  # keep what the human typed so it can be fixed, not lost
     if not math.isfinite(number):
