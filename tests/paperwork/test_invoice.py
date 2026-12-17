@@ -48,16 +48,16 @@ def _order_row(store, order_id="HM-1001"):
 
 
 def test_calculate_and_save_quote_writes_total(store):
-    quote = calculate_and_save_quote(store, "HM-1001")
+    quote = calculate_and_save_quote(store, "HM-1001", expected_total=None)  # the page showed no total yet
     assert quote.total == Decimal("2394.00")
     assert _order_row(store)["quote_total_inc_vat"] == TOTAL
 
 
 def test_calculate_again_when_a_total_already_exists(store):
-    calculate_and_save_quote(store, "HM-1001")
+    calculate_and_save_quote(store, "HM-1001", expected_total=None)
     store.append("OrderAdjustments", [{"adjustment_id": "A-0001", "order_id": "HM-1001",
                                        "description": "Cut-out", "amount_ex_vat": 100}])
-    quote = calculate_and_save_quote(store, "HM-1001")  # must not trip over the stored float
+    quote = calculate_and_save_quote(store, "HM-1001", expected_total=TOTAL)  # must not trip over the stored float
     assert quote.total == Decimal("2514.00")
     assert _order_row(store)["quote_total_inc_vat"] == 2514.00
 
@@ -65,7 +65,17 @@ def test_calculate_again_when_a_total_already_exists(store):
 def test_incomplete_spec_propagates(store):
     store.update("OrderItems", {"order_id": "HM-1001", "item_no": 1}, {"basin": ""})
     with pytest.raises(IncompleteSpec):
-        calculate_and_save_quote(store, "HM-1001")
+        calculate_and_save_quote(store, "HM-1001", expected_total=None)
+
+
+def test_quote_is_not_saved_over_a_total_changed_since_the_page_showed_it(store):
+    """The page passes the total it showed. If someone typed a new total in the
+    Sheet since then, their change wins and nothing is written."""
+    from orderdesk.store.base import StaleWrite
+    store.update("Orders", {"order_id": "HM-1001"}, {"quote_total_inc_vat": 2500})  # typed by hand meanwhile
+    with pytest.raises(StaleWrite):
+        calculate_and_save_quote(store, "HM-1001", expected_total=None)
+    assert _order_row(store)["quote_total_inc_vat"] == 2500
 
 
 def test_invoice_numbers_and_row(store):
@@ -133,7 +143,7 @@ def test_changed_order_refuses_to_redraw_after_recalculation(store):
     from orderdesk.paperwork.invoice import InvoiceChanged
     create_invoice(store, "HM-1001")
     _add_adjustment(store)
-    calculate_and_save_quote(store, "HM-1001")  # the Sheet total now agrees with the new price
+    calculate_and_save_quote(store, "HM-1001", expected_total=None)  # the Sheet total now agrees with the new price
     with pytest.raises(InvoiceChanged) as error:
         create_invoice(store, "HM-1001")
     assert error.value.invoice_no == "INV-2026-0001"

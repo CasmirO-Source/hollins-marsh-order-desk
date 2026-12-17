@@ -292,6 +292,7 @@ def test_saved_total_that_disagrees_with_the_rules_is_pointed_out(make_store, op
     assert not app.exception
     expected = "The total saved on the order (£2,184.40) differs from what the rules give now (£2,144.40)"
     assert expected in warnings(app)
+    assert "add an adjustment" in warnings(app) and "Calculate quote" in warnings(app)  # both remedies named
 
 
 def test_a_demo_order_whose_saved_total_is_40_pounds_high_says_so(seeded_store, open_page):
@@ -300,6 +301,41 @@ def test_a_demo_order_whose_saved_total_is_40_pounds_high_says_so(seeded_store, 
     assert not app.exception
     assert "differs from what the rules give now" in warnings(app)
     assert len(app.dataframe[0].value) > 2  # the quote lines behind the total
+
+
+def test_changing_an_agreed_total_needs_a_tick_first(seeded_store, open_page):
+    """HM-1015 is delivered, so its £6,886.00 is the price agreed with the customer.
+    Calculate quote stays blocked until the person ticks that they mean to change it."""
+    app = open_order(open_page, seeded_store, "HM-1015")
+    confirm = app.checkbox[0]
+    assert confirm.label == "Change the agreed total from £6,886.00 to £6,846.00"
+    assert app.button(key="calculate_quote").disabled
+
+    confirm.check().run()
+    assert not app.button(key="calculate_quote").disabled
+    app.button(key="calculate_quote").click().run()
+
+    assert not app.exception
+    assert the_order(seeded_store, "HM-1015")["quote_total_inc_vat"] == 6846.00
+    assert [toast.value for toast in app.toast] == ["Quote saved: the total changed from £6,886.00 to £6,846.00."]
+
+
+def test_an_order_not_yet_quoted_needs_no_tick(make_store, open_page):
+    store = one_order(make_store, Orders=[{**ORDER, "quote_total_inc_vat": 2184.40}])  # Spec in progress
+    app = open_order(open_page, store)
+    assert not app.checkbox
+    assert not app.button(key="calculate_quote").disabled
+
+
+def test_calculate_quote_refuses_when_the_total_changed_after_the_page_showed_it(make_store, open_page):
+    store = one_order(make_store, Orders=[{**ORDER, "quote_total_inc_vat": 2184.40}])
+    app = open_order(open_page, store)
+    store.update("Orders", {"order_id": "HM-1001"}, {"quote_total_inc_vat": 2200})  # typed in the Sheet meanwhile
+
+    app.button(key="calculate_quote").click().run()
+
+    assert CHANGED in warnings(app)
+    assert the_order(store)["quote_total_inc_vat"] == 2200
 
 
 def test_adjustment_form_appends_a_row(make_store, open_page):

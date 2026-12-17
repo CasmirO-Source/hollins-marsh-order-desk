@@ -33,6 +33,8 @@ from orderdesk.store.base import RowNotFound, StaleWrite
 ALL_STATUSES = "All statuses"
 RESULTS_SHOWN = 25  # a list to pick from, not a report: search to narrow it down
 RECENT_MESSAGES = 5  # how many of the order's latest messages Claude sees when drafting
+# Up to and including "Quoted" the price isn't agreed yet, so recalculating it needs no extra tick.
+NOT_YET_AGREED = STATUSES[:STATUSES.index("Quoted") + 1]
 GONE = "This order is no longer in the Sheet. Reload and search for it again."
 
 
@@ -143,10 +145,14 @@ def show_still_needed(needed: dict, items: list[dict]) -> None:
 
 # --- Quote and adjustments --------------------------------------------------------------------
 
-def calculate_quote(order_id: str) -> None:
-    """Callback for Calculate quote: the fixed rules price the order and the total is saved on it."""
+def calculate_quote(order_id: str, shown_total: float | None) -> None:
+    """Callback for Calculate quote: the fixed rules price the order and the total is saved on it.
+
+    `shown_total` is the total the page showed, so a total typed into the Sheet
+    since then is never overwritten (the Sheet refuses with StaleWrite).
+    """
     try:
-        quote = calculate_and_save_quote(store(), order_id)
+        quote = calculate_and_save_quote(store(), order_id, shown_total)
     except IncompleteSpec as error:
         problem("quote", f"Can't price yet: {missing_words(error.missing)}.")
     except NeedsBespokePrice as error:
@@ -158,34 +164,54 @@ def calculate_quote(order_id: str) -> None:
     except RowNotFound:
         problem("quote", GONE)
     else:
-        flash("success", f"Quote saved: {money(quote.total)} including VAT.")
+        if shown_total is not None and money(shown_total) != money(quote.total):
+            flash("success", f"Quote saved: the total changed from {money(shown_total)} to {money(quote.total)}.")
+        else:
+            flash("success", f"Quote saved: {money(quote.total)} including VAT.")
+
+
+def price_now(order: dict, items: list[dict], adjustments: list[dict]):
+    """What the rules give for the order right now, or None if they can't price it yet. Reading only."""
+    try:
+        return build_quote(order, items, adjustments, catalogue())
+    except (IncompleteSpec, NeedsBespokePrice, ValueError):
+        return None
 
 
 def show_quote(order: dict, items: list[dict], adjustments: list[dict]) -> None:
     st.subheader("Quote")
+    saved = order["quote_total_inc_vat"]
     reason = why_not_priceable(items)
-    st.button("Calculate quote", key="calculate_quote", type="primary", disabled=bool(reason),
+    quote = None if reason else price_now(order, items, adjustments)
+    total_differs = saved is not None and quote is not None and money(saved) != money(quote.total)
+
+    # Past "Quoted", the saved total is the price agreed with the customer, so
+    # changing it must be a deliberate tick, not one click. The key holds both
+    # figures, so if either changes the tick is cleared and must be given again.
+    confirmed = True
+    if total_differs and order["status"] not in NOT_YET_AGREED:
+        confirmed = st.checkbox(f"Change the agreed total from {money(saved)} to {money(quote.total)}",
+                                key=f"confirm_quote_{order['order_id']}_{saved}_{quote.total}")
+    st.button("Calculate quote", key="calculate_quote", type="primary", disabled=bool(reason) or not confirmed,
               help=reason or "Price the order with the fixed rules and save the total on the order",
-              on_click=calculate_quote, args=(order["order_id"],))
+              on_click=calculate_quote, args=(order["order_id"], saved))
     if reason:
         st.caption(reason)
     show_problem("quote")
 
-    saved = order["quote_total_inc_vat"]
     if saved is None:
         st.caption("No quote saved on this order yet.")
         return
-    try:
-        quote = build_quote(order, items, adjustments, catalogue())  # reading only: shows the lines behind the total
-    except (IncompleteSpec, NeedsBespokePrice, ValueError):
+    if quote is None:
         st.markdown(f"Saved quote total: **{money(saved)}**. The lines can't be shown until the order can be priced.")
         return
     st.dataframe([{"Item": line.item_no or "", "Description": line.description,
                    "Amount before VAT": money(line.amount_ex_vat)} for line in quote.lines], hide_index=True)
     st.markdown(f"Net {money(quote.net)} · VAT {money(quote.vat)} · **Total {money(quote.total)}**")
-    if money(saved) != money(quote.total):
+    if total_differs:
         st.warning(f"The total saved on the order ({money(saved)}) differs from what the rules give now "
-                   f"({money(quote.total)}). Press Calculate quote to update it.")
+                   f"({money(quote.total)}). If {money(saved)} is the price agreed with the customer, add an "
+                   "adjustment below to make up the difference; if the rules are right, press Calculate quote.")
 
 
 def add_adjustment(order_id: str, reviewer: str) -> None:

@@ -56,17 +56,19 @@ def _money_value(amount: Decimal) -> float:
     return round(float(amount), 2)
 
 
-def calculate_and_save_quote(store: Store, order_id: str) -> Quote:
+def calculate_and_save_quote(store: Store, order_id: str, expected_total: float | None) -> Quote:
     """Work out the quote and store its total on the order.
 
+    `expected_total` is the total the person saw on the page (None if there was none).
+    If the Sheet now holds something else, someone changed it meanwhile, so the
+    store raises StaleWrite and their change wins.
     `IncompleteSpec` and `NeedsBespokePrice` are left to propagate: the page shows them.
-    `expect` is the total we just read, so we refuse to overwrite a change made meanwhile.
     """
     order, _customer, items, adjustments = _load_order(store, order_id)
     quote = _quote_for(store, order, items, adjustments)
     store.update("Orders", {"order_id": order_id},
                  {"quote_total_inc_vat": _money_value(quote.total)},
-                 expect={"quote_total_inc_vat": order["quote_total_inc_vat"]})
+                 expect={"quote_total_inc_vat": expected_total})
     return quote
 
 
