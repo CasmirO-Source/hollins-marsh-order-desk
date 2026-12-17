@@ -227,6 +227,8 @@ def test_ticking_paid_and_saving_records_the_date(seeded_store, open_page):
     assert not app.exception
     row = invoice(seeded_store, "INV-2026-0009")
     assert (row["paid"], row["paid_date"]) == ("yes", "2026-12-16")
+    assert status_of(seeded_store, "HM-1032") == "Paid"  # the order moves on with its invoice
+    assert [toast.value for toast in app.toast] == ["Saved: INV-2026-0009 (HM-1032)."]
 
 
 def test_unticking_paid_clears_the_date(seeded_store, open_page):
@@ -237,6 +239,19 @@ def test_unticking_paid_clears_the_date(seeded_store, open_page):
 
     row = invoice(seeded_store, "INV-2026-0015")
     assert (row["paid"], row["paid_date"]) == ("no", "")
+    assert status_of(seeded_store, "HM-1023") == "Invoiced"
+
+
+def test_a_hand_set_order_status_is_left_alone_when_the_paid_tick_is_saved(seeded_store, open_page):
+    seeded_store.update("Orders", {"order_id": "HM-1032"}, {"status": "Delivered"})  # someone's own choice
+    app = open_paperwork(seeded_store, open_page)
+
+    app.toggle(key="paid_INV-2026-0009_no").set_value(True)
+    app.button(key="save_paid").click().run()
+
+    assert not app.exception
+    assert invoice(seeded_store, "INV-2026-0009")["paid"] == "yes"
+    assert status_of(seeded_store, "HM-1032") == "Delivered"
 
 
 def test_a_tick_does_nothing_until_save_is_clicked(seeded_store, open_page):

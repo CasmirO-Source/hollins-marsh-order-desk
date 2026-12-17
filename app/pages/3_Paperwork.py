@@ -100,6 +100,20 @@ def invoice_table(shown: list[dict]) -> None:
         cells[6].toggle("Paid", value=row["paid"] == "yes", key=paid_key(row), label_visibility="collapsed")
 
 
+def move_order_with_payment(order_id: str, paid: bool) -> None:
+    """Keep the order's status in step with its invoice: Invoiced -> Paid, or back again if un-ticked.
+
+    `expect` means only an order still at the matching status moves. One someone
+    set by hand to anything else is left alone: their choice wins, so StaleWrite
+    (and an order deleted from the Sheet) are ignored here.
+    """
+    before, after = ("Invoiced", "Paid") if paid else ("Paid", "Invoiced")
+    try:
+        store().update("Orders", {"order_id": order_id}, {"status": after}, expect={"status": before})
+    except (StaleWrite, RowNotFound):
+        pass
+
+
 def save_paid_changes(shown: list[dict]) -> None:
     """Write the ticks that differ from the Sheet: paid "yes" with today's date, or "no" with no date.
 
@@ -113,9 +127,11 @@ def save_paid_changes(shown: list[dict]) -> None:
         changes = {"paid": "yes", "paid_date": today().isoformat()} if ticked else {"paid": "no", "paid_date": ""}
         try:
             store().update("Invoices", {"invoice_no": row["invoice_no"]}, changes, expect={"paid": row["paid"]})
-            saved.append(row["invoice_no"])
         except (StaleWrite, RowNotFound) as error:
             problems.append(explain(error, row["invoice_no"]))
+            continue
+        move_order_with_payment(row["order_id"], paid=ticked)
+        saved.append(f"{row['invoice_no']} ({row['order_id']})")
 
     if not saved and not problems:
         st.info("No paid ticks were changed, so there was nothing to save.")
