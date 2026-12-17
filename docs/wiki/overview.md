@@ -16,9 +16,9 @@ Built by a lead agent handing 16 tasks to subagents with a review loop, a storyb
 
 ## Current state (2026-12-17)
 
-**Works now:** the 5 screens; the message pipeline (match, extract, draft, approve); job cards and invoices; commissions; delivery planning; the evaluation code; the seed data (60 customers, 80 orders, 250 old and 30 new messages); about 480 tests passing.
+**Works now:** the 5 screens; the message pipeline (match, extract, draft, approve); job cards and invoices; commissions; delivery planning; the evaluation code; the seed data (60 customers, 80 orders, 250 old and 30 new messages); 518 tests passing.
 
-**In progress:** a final fix wave addressing the final review's list (first-render settings, rate-limit handling, demo script errors, quote and chase edge cases, `confirm_plan` safety).
+**Done 2026-12-17:** the final fix wave closed all 16 items from the final review (first-render date, Google rate-limit back-off, demo script, a confirm before changing an agreed price, catalogue-checked chases, safer `confirm_plan`, low-confidence matches go to a person, currency-formatted cells, replies to the actual sender, invoices only after delivery, Paid status follows payment).
 
 **Needs the candidate:** Claude sign-in, Google Sheet setup, the live accuracy run, and recording the video. See [open-questions.md](open-questions.md).
 
