@@ -28,7 +28,7 @@ VANS = [
     {"van_id": "V1", "name": "Small", "load_volume_m3": 1.0, "max_payload_kg": 200.0, "tail_lift": "no"},
     {"van_id": "V2", "name": "Lifty", "load_volume_m3": 10.0, "max_payload_kg": 1000.0, "tail_lift": "yes"},
 ]
-DRIVERS = [{"driver_id": "DR1", "name": "Dean", "can_drive": "V1, V2", "works_days": "Mon,Tue,Wed,Thu,Fri"}]
+DRIVERS = [{"driver_id": "DR1", "name": "Dean", "can_drive": "V1", "works_days": "Mon,Tue,Wed,Thu,Fri"}]
 # A second driver so that both vans have a driver every day.
 TWO_DRIVERS = DRIVERS + [{"driver_id": "DR2", "name": "Marek", "can_drive": "V2", "works_days": "Mon,Tue,Wed,Thu,Fri"}]
 
