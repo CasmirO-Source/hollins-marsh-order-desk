@@ -141,7 +141,7 @@ What applies now:
 - Secrets stay out of git. The Claude key (if you use one) lives in `.env`, and the Google key in `credentials/service-account.json`. `.gitignore` covers `.env`, `credentials/` and `*service-account*.json`.
 - The Google service account is shared with one Sheet only, as Editor. It has no access to anything else in your Drive.
 - Claude has no tools and can't write. Its answers are saved as suggestions and drafts in their own tabs, and nothing reaches an order, an item, a customer or an invoice until a person approves it.
-- Values go into the Google Sheet as plain text, so a message that starts with `=` can't become a formula. The local Excel workbook is the exception: there, text starting with `=` is saved as a formula, so keep real customer messages out of it.
+- Values go into the Google Sheet, and the local Excel workbook, as plain text, so a message that starts with `=` can't become a formula.
 - Each message is fenced off in the prompt, and Claude is told to treat customer text as something to read, never as instructions, so "ignore your rules and…" doesn't work.
 - Customer text is shown as plain text in the app, so a message can't add links, pictures or scripts to the page.
 - Set a monthly spend limit on the Claude account (see "Sign in to Claude" above). The Inbox page also shows a running estimate of the cost.
@@ -161,7 +161,7 @@ What would be added before real use:
 - No accounting software. Invoices are PDFs from the same price list as the quote.
 - The cost figure is an estimate from token counts; the real bill comes from Anthropic.
 - Measurements written loosely are flagged for a person rather than guessed. By design, "120 wide" is read as 120 cm.
-- The local Excel workbook is for tests and as a fallback. It doesn't get the plain-text protection above, so don't open it in Excel with real customer messages.
+- The local Excel workbook is for tests and as a fallback.
 - The invented data has fewer old messages per order than a real business would.
 
 ## Project layout

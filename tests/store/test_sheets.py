@@ -2,6 +2,7 @@
 
 No test here touches Google: the fake only imitates the few gspread calls we use.
 """
+import gspread
 import pytest
 
 from orderdesk.config import Settings
@@ -114,9 +115,9 @@ def test_get_store_sheets_calls_connect(monkeypatch):
     assert get_store(Settings(store="sheets")) is sentinel
 
 
-def test_all_writes_use_raw_so_equals_text_is_never_a_formula(store, spreadsheet):
+@pytest.mark.parametrize("body", ['=HYPERLINK("http://x")', '=IMPORTXML("http://x", "//a")'])
+def test_all_writes_use_raw_so_equals_text_is_never_a_formula(store, spreadsheet, body):
     store.ensure_tabs()
-    body = '=HYPERLINK("http://x")'
     store.append("Inbox", [{"message_id": "M-00001", "body": body}])
     store.update("Inbox", {"message_id": "M-00001"}, {"subject": "+1 hi"})
     store.replace_all("Inbox", [{"message_id": "M-00002", "body": body}])
@@ -212,3 +213,17 @@ def test_next_id_reads_the_sheet_fresh_not_from_the_cache(store, spreadsheet):
     store.read("Orders")  # now cached
     spreadsheet.sheet("Orders").values.append(["HM-1002"])  # a colleague's row, added a moment ago
     assert store.next_id("Orders", "order_id", "HM-", 4) == "HM-1003"
+
+
+@pytest.mark.parametrize("problem", [PermissionError(), gspread.SpreadsheetNotFound()])
+def test_a_sheet_we_cannot_open_says_how_to_fix_it(monkeypatch, problem):
+    """gspread's own errors here are blank or cryptic; the page shows ours instead."""
+    class FakeClient:
+        def open_by_key(self, key):
+            raise problem
+
+    monkeypatch.setattr(sheets.gspread, "service_account", lambda **kwargs: FakeClient())
+    with pytest.raises(type(problem)) as caught:
+        SheetsStore.connect(Settings(store="sheets", sheet_id="abc", service_account_file="credentials/sa.json"))
+    assert str(caught.value) == ("Share the Sheet with the client_email in credentials/sa.json as Editor, "
+                                 "and check the Sheets and Drive APIs are on.")

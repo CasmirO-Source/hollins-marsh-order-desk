@@ -44,3 +44,19 @@ def test_get_store_local(tmp_path):
 def test_get_store_unknown_raises(tmp_path):
     with pytest.raises(ValueError):
         get_store(Settings(store="carrier-pigeon"))
+
+
+@pytest.mark.parametrize("body", ['=HYPERLINK("http://x")', '=IMPORTXML("http://x", "//a")', "=1+1"])
+def test_text_starting_with_equals_is_saved_as_text_not_a_formula(store, tmp_path, body):
+    """openpyxl saves a str starting with "=" as a formula unless the cell is marked as text.
+    A customer message must stay words, in Excel as in the Google Sheet."""
+    store.ensure_tabs()
+    store.append("Inbox", [{"message_id": "M-00001", "body": body}])
+    store.update("Inbox", {"message_id": "M-00001"}, {"subject": body})
+    store.update("Inbox", {"message_id": "M-00001"}, {"processed": "yes"})  # the saved file is opened and saved again
+
+    sheet = load_workbook(tmp_path / "t.xlsx")["Inbox"]
+    for column in ("body", "subject"):
+        cell = sheet.cell(row=2, column=TABS["Inbox"].index(column) + 1)
+        assert (cell.value, cell.data_type) == (body, "s")
+    assert store.read("Inbox")[0]["body"] == body

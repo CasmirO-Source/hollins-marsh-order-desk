@@ -64,7 +64,15 @@ class SheetsStore(Store):
         # (429) or times out (408), instead of crashing the page mid-batch.
         client = gspread.service_account(filename=settings.service_account_file,
                                          http_client=gspread.BackOffHTTPClient)
-        return cls(client.open_by_key(settings.sheet_id))
+        # gspread's own errors here are blank (PermissionError) or cryptic, so say what to fix.
+        how_to_fix = (f"Share the Sheet with the client_email in {settings.service_account_file} as Editor, "
+                      "and check the Sheets and Drive APIs are on.")
+        try:
+            return cls(client.open_by_key(settings.sheet_id))
+        except PermissionError as error:
+            raise PermissionError(how_to_fix) from error
+        except gspread.SpreadsheetNotFound as error:
+            raise gspread.SpreadsheetNotFound(how_to_fix) from error
 
     # --- finding and reading tabs -------------------------------------------
 

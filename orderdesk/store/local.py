@@ -12,6 +12,17 @@ from orderdesk.schema import TABS, coerce_row
 from orderdesk.store.base import RowNotFound, Store, check_columns, check_expected, row_matches_key
 
 
+def _keep_as_text(cell) -> None:
+    """Mark a cell holding text that starts with "=" as text.
+
+    Why: openpyxl saves such a string as a formula, so a customer message like
+    '=HYPERLINK(...)' would become a live formula in Excel. As text, it stays
+    the customer's words, just as in the Google Sheet (which we write as RAW).
+    """
+    if isinstance(cell.value, str) and cell.value.startswith("="):
+        cell.data_type = "s"
+
+
 class LocalStore(Store):
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -47,8 +58,11 @@ class LocalStore(Store):
 
     def _write_rows(self, tab: str, rows: list[dict]) -> None:
         workbook = self._load()
+        sheet = workbook[tab]
         for row in rows:
-            workbook[tab].append([row.get(column) for column in TABS[tab]])
+            sheet.append([row.get(column) for column in TABS[tab]])
+            for cell in sheet[sheet.max_row]:  # the row just added
+                _keep_as_text(cell)
         workbook.save(self.path)
 
     def append(self, tab: str, rows: list[dict]) -> None:
@@ -66,7 +80,7 @@ class LocalStore(Store):
             if row_matches_key(tab, row, key):
                 check_expected(tab, row, expect)
                 for field, value in changes.items():
-                    sheet.cell(row=number, column=header.index(field) + 1, value=value)
+                    _keep_as_text(sheet.cell(row=number, column=header.index(field) + 1, value=value))
                 workbook.save(self.path)
                 return
         raise RowNotFound(f"{tab}: no row with {key}")
