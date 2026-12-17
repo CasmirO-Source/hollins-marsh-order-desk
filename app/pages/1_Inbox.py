@@ -9,8 +9,8 @@ from datetime import datetime
 
 import streamlit as st
 
-from common import (check_chips, flash, highlight_quotes, order_link, page_setup, plain, recent_urgent, show_flash,
-                    store, urgent_reason)
+from common import (chips_markdown, flash, highlight_quotes, order_link, page_header, page_setup, plain, recent_urgent,
+                    show_flash, store, urgent_reason)
 from orderdesk.config import today
 from orderdesk.ai.client import AIError, estimated_cost_gbp
 from orderdesk.pipeline import ChangedInSheet, ProcessOutcome, approve, approve_all_safe, process_new_messages, reject
@@ -132,27 +132,27 @@ def decision_buttons(suggestion: dict, reviewer: str, approve_label: str = "Appr
     `not_yet` is the reason Approve can't be pressed yet (it is greyed out, and the reason shows on hover).
     """
     sid = suggestion["suggestion_id"]
-    approve_col, edit_col, reject_col = st.columns(3)
+    buttons = st.container(horizontal=True)  # the buttons side by side, Approve (scarlet) first
     if suggestion["type"] == "new_item_field":
         not_yet = "Approve the new item first"
-    if approve_col.button(approve_label, key=f"approve_{sid}", type="primary", disabled=not_yet is not None,
-                          help=not_yet):
+    if buttons.button(approve_label, key=f"approve_{sid}", type="primary", disabled=not_yet is not None,
+                      help=not_yet, icon=":material/check:"):
         if try_decision(approve, store(), sid, reviewer, edited_value=edited_value):
             done(f"Approved by {reviewer}.")
-    if suggestion["type"] in EDITABLE and edit_col.button("Edit", key=f"edit_{sid}"):
+    if suggestion["type"] in EDITABLE and buttons.button("Edit", key=f"edit_{sid}", icon=":material/edit:"):
         st.session_state[f"editing_{sid}"] = True
-    if reject_col.button("Reject", key=f"reject_{sid}"):
+    if buttons.button("Reject", key=f"reject_{sid}", icon=":material/close:"):
         if try_decision(reject, store(), sid, reviewer):
             done(f"Rejected by {reviewer}.")
 
     if st.session_state.get(f"editing_{sid}"):
         new_value = st.text_input("Correct value", value=suggestion["value"], key=f"edited_{sid}")
-        save_col, cancel_col = st.columns(2)
-        if save_col.button("Save", key=f"save_{sid}", type="primary"):
+        edit_buttons = st.container(horizontal=True)
+        if edit_buttons.button("Save", key=f"save_{sid}", type="primary"):
             if try_decision(approve, store(), sid, reviewer, edited_value=new_value):
                 st.session_state.pop(f"editing_{sid}")
                 done(f"Saved {new_value!r}, approved by {reviewer}.")
-        if cancel_col.button("Cancel", key=f"cancel_{sid}"):
+        if edit_buttons.button("Cancel", key=f"cancel_{sid}"):
             st.session_state.pop(f"editing_{sid}")
             st.rerun()
 
@@ -175,7 +175,7 @@ def show_change(suggestion: dict, reviewer: str) -> None:
         where = "Detail for a new item"
     st.markdown(f"**{where} · {field}**")
     st.text(f"{suggestion['old_value'] or 'blank'} → {suggestion['value']}")
-    st.markdown(" ".join(f":{colour}-badge[{text}]" for colour, text in check_chips(suggestion)))
+    st.markdown(chips_markdown(suggestion))
     if suggestion["quote"]:
         st.caption(f"Customer wrote: \"{plain(suggestion['quote'])}\"")
     if readable_note(suggestion["note"]):
@@ -249,11 +249,12 @@ def message_label(message: dict, what: str) -> str:
 def show_message_text(message: dict, quotes: list[str]) -> None:
     """The customer's message as they wrote it, with the quotes Claude relied on highlighted."""
     st.caption(f"{plain(message['channel'])} from {plain(message['sender'])}")
-    if message["subject"]:
-        st.markdown(f"**{plain(message['subject'])}**")
-    # st.html, not st.markdown: highlight_quotes has escaped the customer's text,
-    # and st.html applies no Markdown, so links, images and $maths$ stay plain text.
-    st.html(highlight_quotes(message["body"], quotes))
+    with st.container(border=True):  # the message itself, set apart like a letter
+        if message["subject"]:
+            st.markdown(f"**{plain(message['subject'])}**")
+        # st.html, not st.markdown: highlight_quotes has escaped the customer's text,
+        # and st.html applies no Markdown, so links, images and $maths$ stay plain text.
+        st.html(highlight_quotes(message["body"], quotes))
     if urgent_reason(message["note"]) is not None:
         st.error(plain(message["note"]))
     elif message["note"]:
@@ -273,14 +274,14 @@ def show_message(message: dict, suggestions: list[dict], reviewer: str, open_ord
         with right:
             if any(row["type"] == "field_update" for row in suggestions):
                 if st.button("Approve all safe ones", key=f"approve_all_{message['message_id']}",
+                             icon=":material/done_all:",
                              help="Only changes where Claude is sure, the value passes the catalogue check "
                                   "and the customer's words were found in the message."):
                     if try_decision(approve_safe_ones, message["message_id"], reviewer):
                         st.rerun()
-            for number, suggestion in enumerate(suggestions):
-                if number:
-                    st.divider()
-                show_suggestion(suggestion, reviewer, open_orders, names)
+            for suggestion in suggestions:
+                with st.container(border=True):  # one card per suggestion, with its own buttons
+                    show_suggestion(suggestion, reviewer, open_orders, names)
 
 
 def show_errors(messages: list[dict]) -> None:
@@ -289,7 +290,7 @@ def show_errors(messages: list[dict]) -> None:
         return
     st.subheader("Couldn't read these messages")
     for message in messages:
-        text_col, button_col = st.columns([5, 1])
+        text_col, button_col = st.container(border=True).columns([5, 1], vertical_alignment="center")
         text_col.markdown(f"**{plain(message['sender_name'] or message['sender'])}** · {message['received_at']}")
         text_col.caption(plain(message["note"]))
         if button_col.button("Retry", key=f"retry_{message['message_id']}"):
@@ -323,22 +324,24 @@ def show_urgent_without_suggestions(messages: list[dict], drafts: list[dict]) ->
                     st.caption("No reply drafted.")
 
 
-reviewer = page_setup("Inbox & approvals")
-st.title("Inbox & approvals")
+reviewer = page_setup("Inbox & approvals", ":material/inbox:")
+page_header("Inbox & approvals", "Claude reads each new message and suggests changes. The rules check them, "
+                                 "and nothing reaches an order until someone approves it.")
 show_flash()
 
 sheet = store()
 inbox = sheet.read("Inbox")
 new_count = sum(1 for row in inbox if row["processed"] == "no")
 
-count_col, process_col, auto_col = st.columns([1, 2, 2])
+count_col, process_col, auto_col = st.container(border=True).columns([1, 2, 2], vertical_alignment="center")
 count_col.metric("New messages", new_count)
 with process_col:
-    if st.button("Process new messages", key="process", type="primary", disabled=new_count == 0):
+    if st.button("Process new messages", key="process", type="primary", disabled=new_count == 0,
+                 icon=":material/auto_awesome:"):
         run_processing()
     st.caption(f"AI cost this session: about £{estimated_cost_gbp():.2f} (estimate)")
 with auto_col:
-    st.toggle("Auto-process new messages every 2 minutes", key="auto_process")
+    st.toggle("Auto-process new messages every 2 minutes", key="auto_process", wrap=True)  # wrap, not cut off
     auto_process()
 show_last_run()
 
