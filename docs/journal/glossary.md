@@ -56,6 +56,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Payload:** the maximum weight a van may carry.
 - **Pending suggestion:** something the AI found in a message, saved in the Suggestions tab and waiting for a person to approve, edit or reject it.
 - **Pipeline:** a fixed series of steps that every item goes through in order. Here: match, read, check, save as suggestions.
+- **Precision:** of the answers the AI gave, the share that were right. High precision means few false alarms.
 - **Prompt / system prompt:** the written instructions sent to Claude. The system prompt is the fixed part that sets the rules; the customer's message goes in separately.
 - **Prompt caching:** a Claude API feature that remembers the unchanging start of a request (instructions, catalogue) so repeated calls are cheaper and faster.
 - **Prompt injection:** text hidden in content the AI reads (such as "ignore previous instructions") that tries to make it do something else. Defended by telling Claude to treat messages as data and wrapping each one in its own tag.
@@ -64,6 +65,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Python:** the programming language the app is written in.
 - **Rate limit:** a cap on how many requests an app may send to a service (like Google Sheets) in a given time.
 - **RAW (write mode):** a Google Sheets setting that stores exactly the value sent, without turning it into a formula, date or number.
+- **Recall:** of the answers that should have been found, the share the AI actually found. High recall means little is missed.
 - **Refusal:** when Claude declines to answer a request. The app treats it as a readable error for that one message.
 - **Regex (regular expression):** a compact pattern for matching text, used here to spot a number and a unit like "60cm" or "24 inches".
 - **requirements.txt:** the list of Python packages (and versions) the project needs, so anyone can install the same set.
@@ -81,6 +83,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Subagent-driven development:** a way of building where, for each task, a fresh implementer agent builds it and a fresh reviewer agent checks it, with fixes until it passes.
 - **Superpowers:** a collection of Claude Code skills for a disciplined workflow (brainstorming, planning, test-driven development, review).
 - **Tail-lift:** a powered platform on the back of a van (here, the Luton) for lifting heavy items like stone-topped units.
+- **Teaching to the test:** getting a flattering score because the test questions (or their answers) were already seen. Avoided by keeping the golden set separate from the demo.
 - **Test-driven development (TDD), test-first:** writing a failing test first, then the code to make it pass, so every rule is proven to work.
 - **Token:** the small chunks of text (roughly three-quarters of a word) that Claude reads and writes. API costs are charged per token.
 - **Trust rule:** this project's core principle: AI reads and drafts, fixed rules do the maths, a person approves.

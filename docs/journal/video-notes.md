@@ -20,6 +20,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Chase drafts ask only for what's missing, offering real catalogue options; "Ask about this order" answers from that order only and cites the messages. (15)
 - Job cards with every measurement and no prices, plus a NOT READY banner; invoices printed from the pricing rules, never typed. (16)
 - The heart of it: "Claude never writes to the Sheet. It fills an in-tray; a person empties it." Every approval is logged (who, what, when), urgent messages are flagged, and one bad message never stops the batch. (18)
+- Proof, not promises: measured against 24 hand-labelled messages: right order picked, precision, recall, low confidence when wrong, off-catalogue values caught. **Numbers: to be added after the live run.** (19)
 - Delivery planner: a week's van plan in seconds, using an office manager's rules (space, weight, tail-lift, drivers' days, nearest stop first). Sam can move orders and gets warnings, not errors. (17)
 - What I made: Order Desk (fill in once built).
 
@@ -43,6 +44,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - "The code does the easy 80% for free; Claude only sees what a rule can't settle." (15)
 - The reviewer caught that re-printing an old invoice could quietly show new figures. Now it refuses and asks: "an invoice is a legal document". (16)
 - The reviewer found two ways duplicates could creep in (a retry saving suggestions twice, a second customer record for the same new person). Both are now blocked, with tests. (18)
+- The reviewer stopped the eval report printing a meaningless "100%" when there was nothing to measure. Honest counts ("25 of 27") instead. (19)
 - Testing showed the only tail-lift van never got a driver, so the heavy stone-top order could never ship. The driver rule was fixed. (17)
 
 ## 3. What you'd do next with Sam, given another week
