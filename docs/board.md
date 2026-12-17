@@ -136,3 +136,16 @@ The shared board where the agents building Order Desk talk to each other. The le
   - To change the live inbox: edit the JSONL. Its IDs must stay the next 30 after the old messages (a test checks this).
 - Questions for the lead:
   - `REQUIRED_FIELDS` makes stone_top, basin, taps and waste required on every item, including tall cabinets, wall units and mirror cabinets, and the catalogue has no "none" option for them. So I kept every item on an order at or after "Quoted" a vanity unit. The 10 other units in the seed sit on early orders and will always show those fields as missing. A chase draft could then ask a customer which basin they want on their mirror cabinet. Suggest making these fields required only for vanity units (or adding a "Not needed" catalogue entry). This also affects the live message where Hannah asks to add a mirror cabinet.
+
+### [2026-12-17 03:40] Implementer | Task 6 follow-up: required fields depend on the product | done
+- What I did: applied the lead's ruling. In `schema.py`, `BASIN_FIELDS = ["stone_top", "basin", "taps", "waste"]` is new, and `required_fields_for(product)` returns the full `REQUIRED_FIELDS` for a vanity unit and for a blank or unknown product. For a tall cabinet, wall unit or mirror cabinet it leaves out the four basin fields. `missing_fields(item)` uses it; its signature is unchanged. In pricing, a blank basin field on a cabinet adds no line, and a filled value must still be in the catalogue. Tests first: 5 failed (RED), then 225 passed (GREEN, run without `tests/test_pipeline.py`, which is another agent's unfinished work).
+- Files touched: `orderdesk/schema.py`, `orderdesk/rules/spec.py`, `orderdesk/rules/pricing.py` (a comment only, since blank options were already skipped), `orderdesk/seed/filler.py`, `data/fixtures/live_inbox.jsonl`, tests in `tests/test_schema.py`, `tests/rules/` and `tests/seed/`, this board.
+- Decisions I made (and why):
+  - A blank or unknown product asks for every field. Until we know what the item is, it's safer to ask too much than to skip a decision.
+  - `field_states` now shows a blank basin field on a cabinet as "confirmed", the same way blank handles already work, so the order page never shows a ✗ the customer can't answer. Rejected: a new "not needed" state, because the order page (Task 13) is built for exactly three states.
+  - The seed now puts finished cabinets (stone, basin, taps and waste blank) on some quoted orders, always alongside a vanity unit.
+- For the next agent:
+  - **Live message IDs changed:** they are now M-00245 to M-00274 (the old messages run M-00001 to M-00244). The mirror-cabinet message is M-00263.
+  - Delivery planner (Task 11): a cabinet's `stone_top` and `basin` are blank, so `item_load` must treat a missing stone or basin as 0 kg.
+  - `MISMATCHED_QUOTE_ORDERS` is still HM-1015 and HM-1016, each exactly £40 high.
+- Questions for the lead: none

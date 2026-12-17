@@ -170,9 +170,11 @@ def test_ready_for_delivery_week_is_plannable(seed, catalogue):
     for order in ready:
         for item in items_of(seed, order["order_id"]):
             band = catalogue.product_band(item["product"], item["width_mm"])
-            stone = catalogue.find("stone", item["stone_top"])
+            stone = catalogue.find("stone", item["stone_top"])  # None for a cabinet with no basin
             basin = catalogue.find("basin", item["basin"])
-            weight = band.weight_kg + stone.weight_kg * item["width_mm"] / 1000 + basin.weight_kg
+            weight = band.weight_kg
+            weight += stone.weight_kg * item["width_mm"] / 1000 if stone else 0
+            weight += basin.weight_kg if basin else 0
             if weight > 75:
                 heavy.append(order["order_id"])
     assert heavy, "at least one ready order needs the tail-lift van"
@@ -291,3 +293,11 @@ def test_live_inbox_refers_only_to_seeded_orders(seed):
 def test_empty_tabs_until_the_app_writes_them(seed):
     for tab in ["Suggestions", "Drafts", "Deliveries"]:
         assert seed[tab] == []
+
+
+def test_cabinets_without_basins_are_complete_from_quoted_onwards(seed):
+    cabinets = [i for o in quoted_orders(seed) for i in items_of(seed, o["order_id"]) if i["product"] != "Vanity unit"]
+    assert cabinets, "some quoted orders include a tall, wall or mirror cabinet"
+    for item in cabinets:
+        assert [item[f] for f in ("stone_top", "basin", "taps", "waste")] == ["", "", "", ""]
+        assert item["paint_colour"]

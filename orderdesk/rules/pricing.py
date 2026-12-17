@@ -94,7 +94,7 @@ def item_lines(item: dict, catalogue: Catalogue) -> "list[QuoteLine]":
     for option in OPTION_FIELDS:
         value = item.get(option)
         if value is None or str(value).strip() == "":
-            continue  # a blank "handles" means the standard handle, at no cost
+            continue  # blank handles = standard handle; blank basin on a mirror cabinet = none
         found = catalogue.find(FIELD_CATEGORY[option], str(value))
         if found is None:
             # The pipeline only lets catalogue values in, so this is bad Sheet data: fail loudly.

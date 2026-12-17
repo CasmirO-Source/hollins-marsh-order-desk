@@ -9,7 +9,7 @@ from typing import Literal
 
 from orderdesk.rules.catalogue import Catalogue
 from orderdesk.rules.units import to_mm
-from orderdesk.schema import FIELD_CATEGORY, ITEM_FIELDS, REQUIRED_FIELDS
+from orderdesk.schema import FIELD_CATEGORY, ITEM_FIELDS, required_fields_for
 
 # Sensible sizes in mm: (smallest, largest). Outside these is almost certainly a typo.
 DIMENSION_RANGES = {"width_mm": (300, 2400), "depth_mm": (200, 650), "height_mm": (150, 2200)}
@@ -68,21 +68,27 @@ def _is_blank(value: object) -> bool:
 
 
 def missing_fields(item: dict) -> "list[str]":
-    """Required fields still empty, in the order the factory sheet lists them."""
-    return [field for field in REQUIRED_FIELDS if _is_blank(item.get(field))]
+    """Required fields still empty, in the order the factory sheet lists them.
+
+    What is required depends on the product: a mirror cabinet has no basin.
+    """
+    required = required_fields_for(item.get("product", ""))
+    return [field for field in required if _is_blank(item.get(field))]
 
 
 def field_states(item: dict, pending: "list[dict]") -> "dict[str, str]":
     """For each item field: pending (a suggestion awaits approval), confirmed or missing.
 
-    A blank "handles" counts as confirmed: it means the standard handle.
+    A blank field the product doesn't need counts as confirmed: blank
+    "handles" means the standard handle, and a mirror cabinet has no basin.
     """
     pending_fields = {suggestion.get("field") for suggestion in pending}
+    required = required_fields_for(item.get("product", ""))
     states = {}
     for field in ITEM_FIELDS:
         if field in pending_fields:
             states[field] = "pending"
-        elif not _is_blank(item.get(field)) or field == "handles":
+        elif not _is_blank(item.get(field)) or field not in required:
             states[field] = "confirmed"
         else:
             states[field] = "missing"

@@ -72,3 +72,17 @@ def test_field_states():
     assert states["taps"] == "pending"
     assert states["depth_mm"] == "missing"
     assert states["handles"] == "confirmed"  # blank handles means standard
+
+
+def test_missing_fields_depend_on_the_product():
+    sizes = {"width_mm": 600, "depth_mm": 200, "height_mm": 700, "paint_colour": "Chalk White"}
+    assert missing_fields({"product": "Mirror cabinet", **sizes}) == []
+    assert missing_fields({"product": "Vanity unit", **sizes}) == ["stone_top", "basin", "taps", "waste"]
+    assert missing_fields({"product": "", **sizes}) == ["product", "stone_top", "basin", "taps", "waste"]
+
+
+def test_field_states_blank_basin_fields_on_a_mirror_cabinet_are_not_missing():
+    item = {"product": "Mirror cabinet", "width_mm": 600, "depth_mm": 200, "height_mm": 700, "paint_colour": ""}
+    states = field_states(item, [])
+    assert states["basin"] == "confirmed"  # nothing to decide for this product
+    assert states["paint_colour"] == "missing"

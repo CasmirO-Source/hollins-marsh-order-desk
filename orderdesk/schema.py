@@ -56,7 +56,23 @@ CLOSED_STATUSES = {"Paid"}
 # What the factory needs to know about each item before it can be built.
 ITEM_FIELDS = ["product", "width_mm", "depth_mm", "height_mm", "paint_colour", "stone_top", "basin", "taps", "waste", "handles"]
 REQUIRED_FIELDS = [f for f in ITEM_FIELDS if f != "handles"]  # handles are optional
+# Only a vanity unit holds a basin, so only it needs a stone top, basin, taps and waste.
+BASIN_FIELDS = ["stone_top", "basin", "taps", "waste"]
+NON_BASIN_PRODUCTS = {"tall cabinet", "wall unit", "mirror cabinet"}
 FIELD_CATEGORY = {"product": "product", "paint_colour": "paint", "stone_top": "stone", "basin": "basin", "taps": "taps", "waste": "waste", "handles": "handles"}
+
+
+
+def required_fields_for(product: str) -> list[str]:
+    """The fields that must be filled before this product can be made.
+
+    A blank or unrecognised product gets the full list: until we know what it
+    is, we ask for everything rather than skip a decision.
+    """
+    if " ".join(str(product or "").lower().split()) in NON_BASIN_PRODUCTS:
+        return [f for f in REQUIRED_FIELDS if f not in BASIN_FIELDS]
+    return list(REQUIRED_FIELDS)
+
 
 _YES = {"yes", "y", "true"}
 _NO = {"no", "n", "false"}

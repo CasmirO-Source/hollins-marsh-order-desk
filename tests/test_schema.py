@@ -45,3 +45,14 @@ def test_coerce_never_raises_on_nan_or_inf():
     for bad in ("nan", "inf", "-inf", "Infinity"):
         assert coerce_row("OrderItems", {"width_mm": bad})["width_mm"] == bad
         assert coerce_row("Catalogue", {"price_ex_vat": bad})["price_ex_vat"] == bad
+
+
+def test_required_fields_depend_on_the_product():
+    basin_fields = ["stone_top", "basin", "taps", "waste"]
+    assert schema.BASIN_FIELDS == basin_fields
+    assert schema.required_fields_for("Vanity unit") == schema.REQUIRED_FIELDS
+    assert schema.required_fields_for("  vanity UNIT ") == schema.REQUIRED_FIELDS
+    for product in ["Tall cabinet", "Wall unit", "mirror cabinet"]:
+        assert schema.required_fields_for(product) == [f for f in schema.REQUIRED_FIELDS if f not in basin_fields]
+    assert schema.required_fields_for("") == schema.REQUIRED_FIELDS  # unknown: ask for everything
+    assert schema.required_fields_for("Hot tub") == schema.REQUIRED_FIELDS

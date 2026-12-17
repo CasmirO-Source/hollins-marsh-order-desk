@@ -115,16 +115,21 @@ def complete_vanity(rng: random.Random, small: bool = False, notes: str = "") ->
             "waste": rng.choice(WASTES), "handles": rng.choice(HANDLES), "notes": notes}
 
 
-def other_unit(rng: random.Random, notes: str = "") -> dict:
-    """A tall cabinet, wall unit or mirror cabinet, sized and painted but nothing else yet."""
+def other_unit(rng: random.Random, notes: str = "", complete: bool = False) -> dict:
+    """A tall cabinet, wall unit or mirror cabinet.
+
+    These hold no basin, so stone, basin, taps and waste stay blank (they are
+    not required for these products). A `complete` one has its paint chosen.
+    """
     product = rng.choice(["Tall cabinet", "Wall unit", "Mirror cabinet"])
     sizes = {"Tall cabinet": ([300, 400, 450, 500], [300, 350, 400], [1600, 1700, 1800, 2000]),
              "Wall unit": ([400, 600, 800, 1000], [200, 250, 300], [400, 500, 600, 700]),
              "Mirror cabinet": ([500, 600, 800, 1000], [200, 220], [600, 700, 800])}
     widths, depths, heights = sizes[product]
     return {"product": product, "width_mm": rng.choice(widths), "depth_mm": rng.choice(depths),
-            "height_mm": rng.choice(heights), "paint_colour": rng.choice(PAINTS + [""]), "stone_top": "",
-            "basin": "", "taps": "", "waste": "", "handles": "", "notes": notes}
+            "height_mm": rng.choice(heights), "paint_colour": rng.choice(PAINTS if complete else PAINTS + [""]),
+            "stone_top": "", "basin": "", "taps": "", "waste": "",
+            "handles": rng.choice(HANDLES) if complete else "", "notes": notes}
 
 
 def early_item(rng: random.Random, status: str, notes: str = "") -> dict:
@@ -154,7 +159,13 @@ def make_items(rng: random.Random, status: str) -> list[dict]:
     # Units up to 700 mm weigh under 75 kg even with stone, so most of the
     # delivery week fits the two Transits; the cast's HM-1017 needs the Luton.
     small = status == "Ready for delivery"
-    return [complete_vanity(rng, small, room) if quoted else early_item(rng, status, room) for room in rooms]
+    if not quoted:
+        return [early_item(rng, status, room) for room in rooms]
+    # The first item is always the vanity; extra ones are sometimes a cabinet to go with it.
+    items = [complete_vanity(rng, small, rooms[0])]
+    for room in rooms[1:]:
+        items.append(other_unit(rng, room, complete=True) if rng.random() < 0.3 else complete_vanity(rng, small, room))
+    return items
 
 
 def order_dates(rng: random.Random, status: str, paid_index: int) -> dict:

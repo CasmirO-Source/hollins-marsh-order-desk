@@ -170,3 +170,38 @@ def test_just_over_a_pound_is_a_mismatch():
 @pytest.mark.parametrize("blank", [None, ""])
 def test_blank_sheet_total_is_allowed(blank):
     check_invoice_allowed({"quote_total_inc_vat": blank}, _quote("2394.00"))
+
+
+def _wall_unit_catalogue(cat):
+    return Catalogue(cat.entries + Catalogue.from_rows([_row("product", "Wall unit", "WU-900", 520, 900)]).entries)
+
+
+def test_wall_unit_with_no_basin_fields_is_priced(cat):
+    wall_cat = _wall_unit_catalogue(cat)
+    item = make_item(product="Wall unit", width_mm=800, depth_mm=250, height_mm=600,
+                     stone_top="", basin="", taps="", waste="")
+    lines = item_lines(item, wall_cat)
+    assert [line.amount_ex_vat for line in lines] == [Decimal("520"), Decimal("120")]  # unit + Hague Green
+    quote = build_quote({"fitting": "no"}, [item], [], wall_cat)
+    assert quote.net == Decimal("770.00")  # 520 + 120 + 130 delivery
+    assert quote.total == Decimal("924.00")
+
+
+def test_wall_unit_option_still_checked_against_catalogue(cat):
+    item = make_item(product="Wall unit", width_mm=800, stone_top="", basin="Made-up basin", taps="", waste="")
+    with pytest.raises(ValueError, match="basin"):
+        item_lines(item, _wall_unit_catalogue(cat))
+
+
+def test_vanity_unit_still_needs_its_basin_fields(cat):
+    with pytest.raises(IncompleteSpec) as error:
+        build_quote({"fitting": "no"}, [make_item(stone_top="", basin="", taps="", waste="")], [], cat)
+    assert error.value.missing == {1: ["stone_top", "basin", "taps", "waste"]}
+
+
+def test_mirror_cabinet_with_no_basin_fields_is_priced(cat):
+    mirror_cat = Catalogue(cat.entries + Catalogue.from_rows([_row("product", "Mirror cabinet", "MC-600", 290, 600)]).entries)
+    item = make_item(product="Mirror cabinet", width_mm=600, depth_mm=200, height_mm=700, paint_colour="Pure White",
+                     stone_top="", basin="", taps="", waste="")
+    assert [line.amount_ex_vat for line in item_lines(item, mirror_cat)] == [Decimal("290")]
+    assert build_quote({"fitting": "no"}, [item], [], mirror_cat).total == Decimal("504.00")  # (290 + 130) x 1.2
