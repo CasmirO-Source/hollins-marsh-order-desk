@@ -42,6 +42,7 @@ The scribe agent keeps it. It is built from the storyboard (`docs/board.md`), th
 | 19 | 2026-12-17 | [Task 15: measuring the AI against an answer key](19-task15-measuring-the-ai.md) |
 | 20 | 2026-12-17 | [Task 6: inventing a believable business](20-task6-believable-business.md) |
 | 21 | 2026-12-17 | [Task 12: the Today and Inbox screens](21-task12-today-and-inbox-screens.md) |
+| 22 | 2026-12-17 | [Task 16: the README, setup guide and demo script](22-task16-readme-setup-demo-script.md) |
 
 Entries follow the order tasks were finished, not task numbers: some tasks run in parallel.
 

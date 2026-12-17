@@ -52,10 +52,15 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - The reviewer read the fake message threads like a customer and caught "the fitters were brilliant" before delivery. Threads now run in the real order, checked by tests. (20)
 - The reviewer found urgent complaints with nothing to approve were invisible, and that customer text could sneak in web code or formatting. Both fixed with tests. An agent's wrong claim was checked against the code and corrected on the board. (21)
 - Testing showed the only tail-lift van never got a driver, so the heavy stone-top order could never ship. The driver rule was fixed. (17)
+- The docs were tested on a fresh copy before being called "how to". The demo script was cut from about 9½ minutes of speech to about 7, and the mirror-cabinet example was added back: "timed against the clock, not my hopes". (22)
 
 ## 3. What you'd do next with Sam, given another week
 
 - Connect real channels (Gmail, WhatsApp Business, Instagram) to feed the Inbox tab. (05)
 - Use a real routing service with live traffic for the delivery planner, if the simple rules turn out not to be enough. (17)
 - Later, if ever: move off the Sheet to a proper database, only if the team wants to. (05)
-- (More to add once the build is done.)
+- After a trial, let changes that have proved safe approve themselves, and keep a person on the rest. (22)
+- Send invoices to Xero; read the photos and drawings customers send. (22)
+- First of all: spend a day with the team, watching how the Sheet is really used. (22)
+- Before real use: Google sign-in for the company only, secure hosting, approvals tied to the signed-in person. (22)
+- (The full list, in order, is in section 6 of `docs/demo-script.md`.)

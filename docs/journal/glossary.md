@@ -43,10 +43,12 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Haversine distance:** the straight-line distance between two points on a globe, worked out from latitude and longitude. The planner multiplies it by 1.3 to allow for roads.
 - **Header row:** the first row of a Sheet tab, holding the column names. The app finds columns by these names, not by position.
 - **HTML:** the code web pages are written in. Customer text must never be treated as HTML, or it could run scripts or load images.
+- **HTTPS:** the secure, encrypted way web pages are sent. Needed if the app were hosted for real use.
 - **Interface:** an agreed list of things a piece of code can do (read, append, update), so other code can use it without knowing how it works inside.
 - **Job card:** the workshop's instruction sheet for an order: every measurement and finish, no prices.
 - **Latin-1:** an old, limited set of characters (Western European letters, the £ sign) that the built-in PDF font can draw. Emoji and some curly quotes aren't in it.
 - **Lead agent:** the main agent that plans, assigns tasks, answers questions and keeps the wiki.
+- **Least privilege:** giving an account only the access it needs (here, one Sheet), so a leaked key can do little harm.
 - **Ledger (progress ledger):** the lead's running list of which build tasks are done, so work can pick up where it left off instead of being redone.
 - **LLM (large language model):** the kind of AI behind Claude, trained on text to read and write language.
 - **LLM Wiki:** Andrej Karpathy's idea of giving an AI agent a small set of linked notes pages it maintains itself, as long-term memory.
@@ -72,6 +74,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Random seed:** a starting number for a random generator. The same seed always produces the same "random" data, so the demo is identical on every run.
 - **Rate limit:** a cap on how many requests an app may send to a service (like Google Sheets) in a given time.
 - **RAW (write mode):** a Google Sheets setting that stores exactly the value sent, without turning it into a formula, date or number.
+- **README:** the front-page document of a project: what it is, how to set it up and run it.
 - **Recall:** of the answers that should have been found, the share the AI actually found. High recall means little is missed.
 - **Refusal:** when Claude declines to answer a request. The app treats it as a readable error for that one message.
 - **Regex (regular expression):** a compact pattern for matching text, used here to spot a number and a unit like "60cm" or "24 inches".
@@ -83,6 +86,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **SDK (Software Development Kit):** a ready-made library for using an API; here the `anthropic` Python package.
 - **Security boundary:** the point where text from outside (here, customer messages) enters the app, and must be treated as untrusted.
 - **Seed data:** the starting data written into the Sheet so the app has something realistic to work with.
+- **Shot list:** a timed plan for a video saying what's on screen and what's said in each section.
 - **Smoke test:** a quick real-world run (here, real Claude on a few messages) to check nothing is obviously broken.
 - **Stale write:** trying to change a value that someone else has changed since you last looked. The app spots this and refuses.
 - **Storyboard:** `docs/board.md`, the shared page where agents post what they did and hand over to each other.
