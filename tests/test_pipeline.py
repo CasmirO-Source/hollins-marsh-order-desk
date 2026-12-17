@@ -79,9 +79,10 @@ def finding(field: str, value: str, quote: str, item_no: int | None = 1, confide
 
 
 def extracted(findings: list[FieldFinding] = (), new_items: list[NewItem] = (), questions: list[str] = (),
-              contact: Contact | None = None) -> ExtractResult:
+              contact: Contact | None = None, urgent_reason: str | None = None) -> ExtractResult:
     return ExtractResult(summary="", findings=list(findings), new_items=list(new_items),
-                         customer_questions=list(questions), urgent=False, urgent_reason=None, contact=contact)
+                         customer_questions=list(questions), urgent=urgent_reason is not None,
+                         urgent_reason=urgent_reason, contact=contact)
 
 
 def claude_answers(*answers) -> FakeClient:
@@ -428,11 +429,15 @@ def test_new_enquiry_creates_customer_and_order(store):
             findings=[finding("width_mm", "120cm", "120cm wide", item_no=None, new_item_ref=1)],
             new_items=[NewItem(ref=1, product="Vanity Unit", quote="I'd like a vanity unit")],
             contact=Contact(name="Sam Patel", email=None, phone=None, instagram=None, postcode="LS6 2AB"),
+            questions=["How long does it take?"],
         ),
+        draft("Hi Sam, thanks for getting in touch"),
     )
     outcome = process_message(store, "M-00002")
-    assert outcome.decision == "new_enquiry" and outcome.draft_id is None
-    assert len(fake.calls) == 2  # match + extract; no draft until the order exists
+    assert outcome.decision == "new_enquiry" and outcome.draft_id == "D-00001"
+    draft_prompt = fake.calls[2]["messages"][0]["content"]
+    assert "Sam Patel" in draft_prompt and "How long does it take?" in draft_prompt
+    assert one(store, "Drafts", draft_id="D-00001")["order_id"] == ""  # no order yet
 
     enquiry = one(store, "Suggestions", type="new_enquiry")
     details = json.loads(enquiry["value"])
@@ -446,6 +451,7 @@ def test_new_enquiry_creates_customer_and_order(store):
     order = one(store, "Orders", order_id="HM-1002")
     assert order["customer_id"] == "C-0002" and order["status"] == "Enquiry" and order["created"] == "2026-12-16"
     assert one(store, "Inbox", message_id="M-00002")["matched_order_id"] == "HM-1002"
+    assert one(store, "Drafts", draft_id="D-00001")["order_id"] == "HM-1002"
     assert {row["order_id"] for row in rows(store, "Suggestions", message_id="M-00002") if row["type"] != "new_enquiry"} == {"HM-1002"}
 
     # The rest of the chain now works: item first, then its width.
@@ -459,6 +465,7 @@ def test_new_item_waits_for_its_enquiry(store):
     claude_answers(
         MatchResult(decision="new_enquiry", order_id=None, customer_id=None, confidence="high", reason="New"),
         extracted(new_items=[NewItem(ref=1, product="Vanity Unit", quote="A vanity unit please")]),
+        draft(),
     )
     process_message(store, "M-00002")
     with pytest.raises(ValueError, match="new enquiry first"):
@@ -470,6 +477,7 @@ def test_rejecting_an_enquiry_rejects_its_items(store):
     claude_answers(
         MatchResult(decision="new_enquiry", order_id=None, customer_id=None, confidence="high", reason="New"),
         extracted(new_items=[NewItem(ref=1, product="Vanity Unit", quote="A vanity unit please")]),
+        draft(),
     )
     process_message(store, "M-00002")
     reject(store, one(store, "Suggestions", type="new_enquiry")["suggestion_id"], "Alex")
@@ -514,7 +522,7 @@ def test_known_sender_gets_no_link_suggestion(store):
 # --- When Claude is unsure which order --------------------------------------------
 
 def unsure_message(store) -> str:
-    store.append("Inbox", [inbox_row("M-00002", sender="someone@example.com", body="Hague Blue please")])
+    store.append("Inbox", [inbox_row("M-00002", sender="+44 7700 900777", channel="whatsapp", body="Hague Blue please")])
     claude_answers(MatchResult(decision="unsure", order_id=None, customer_id=None, confidence="low", reason="Could be HM-1001"))
     process_message(store, "M-00002")
     return one(store, "Suggestions", type="pick_order")["suggestion_id"]
@@ -544,7 +552,7 @@ def test_pick_order_reads_the_message_for_that_order(store):
     assert one(store, "Suggestions", suggestion_id=suggestion_id)["state"] == "approved"
     paint = one(store, "Suggestions", field="paint_colour")
     assert paint["order_id"] == "HM-1001" and paint["state"] == "pending"
-    assert one(store, "Suggestions", type="link_sender")["value"] == "someone@example.com"
+    assert one(store, "Suggestions", type="link_sender")["value"] == "+44 7700 900777"
     assert one(store, "Drafts", message_id="M-00002")["order_id"] == "HM-1001"
 
 
@@ -582,3 +590,127 @@ def test_set_status(store):
     assert one(store, "Orders", order_id="HM-1001")["status"] == "Awaiting customer"
     with pytest.raises(ValueError):
         set_status(store, "HM-1001", "Done-ish")
+
+
+# --- Fix round 1: never duplicate, urgent notes, edge cases ---------------------------
+
+def fail_draft_saving_once(store, monkeypatch):
+    """Make the next append to Drafts blow up, as a Sheet API error would."""
+    real_append = store.append
+    failed = []
+
+    def append(tab, new_rows):
+        if tab == "Drafts" and not failed:
+            failed.append(tab)
+            raise RuntimeError("Sheet quota exceeded")
+        return real_append(tab, new_rows)
+
+    monkeypatch.setattr(store, "append", append)
+
+
+def test_retry_after_late_failure_does_not_save_suggestions_twice(store, monkeypatch):
+    fail_draft_saving_once(store, monkeypatch)
+    claude_answers(extracted([finding("paint_colour", "Hague Blue", "Hague Blue please")]), draft())
+    first = process_new_messages(store)[0]
+    assert first.error == "Unexpected problem: Sheet quota exceeded"
+    assert one(store, "Inbox", message_id="M-00001")["processed"] == "error"
+
+    fake = claude_answers()  # Claude must not be asked again
+    outcome = process_message(store, "M-00001")
+
+    assert fake.calls == []
+    assert len(rows(store, "Suggestions", message_id="M-00001")) == 1
+    inbox = one(store, "Inbox", message_id="M-00001")
+    assert inbox["processed"] == "yes"
+    assert inbox["note"] == "Suggestions already saved; draft not made: Unexpected problem: Sheet quota exceeded"
+    assert outcome.error == inbox["note"]
+
+
+def test_pick_order_retry_does_not_save_suggestions_twice(store, monkeypatch):
+    suggestion_id = unsure_message(store)
+    fail_draft_saving_once(store, monkeypatch)
+    claude_answers(extracted([finding("paint_colour", "Hague Blue", "Hague Blue please")]), draft())
+    with pytest.raises(RuntimeError):
+        approve(store, suggestion_id, "Alex", edited_value="HM-1001")
+    assert one(store, "Suggestions", suggestion_id=suggestion_id)["state"] == "pending"
+
+    fake = claude_answers()
+    approve(store, suggestion_id, "Alex", edited_value="HM-1001")
+
+    assert fake.calls == []
+    assert len(rows(store, "Suggestions", field="paint_colour")) == 1
+    assert one(store, "Inbox", message_id="M-00002")["matched_order_id"] == "HM-1001"
+    assert one(store, "Suggestions", suggestion_id=suggestion_id)["state"] == "approved"
+
+
+def test_second_enquiry_from_same_new_sender_is_refused(store):
+    for message_id in ("M-00002", "M-00003"):
+        store.append("Inbox", [inbox_row(message_id, sender="new@example.com", body="A vanity unit please")])
+        claude_answers(
+            MatchResult(decision="new_enquiry", order_id=None, customer_id=None, confidence="high", reason="New"),
+            extracted(contact=Contact(name="Ali New", email=None, phone=None, instagram=None, postcode=None)),
+        )
+        process_message(store, message_id)
+    first, second = rows(store, "Suggestions", type="new_enquiry")
+    approve(store, first["suggestion_id"], "Alex")
+
+    with pytest.raises(ValueError, match="new@example.com is already customer C-0002"):
+        approve(store, second["suggestion_id"], "Alex")
+
+    assert len(rows(store, "Customers")) == 2 and len(rows(store, "Orders")) == 2
+    assert one(store, "Suggestions", suggestion_id=second["suggestion_id"])["state"] == "pending"
+
+
+def test_enquiry_finding_without_item_ref_is_dropped(store):
+    store.append("Inbox", [inbox_row("M-00002", sender="new@example.com", body="Hague Blue please")])
+    claude_answers(
+        MatchResult(decision="new_enquiry", order_id=None, customer_id=None, confidence="high", reason="New"),
+        extracted([finding("paint_colour", "Hague Blue", "Hague Blue please", item_no=1)]),
+    )
+    outcome = process_message(store, "M-00002")
+    assert outcome.suggestions == 1
+    assert [row["type"] for row in rows(store, "Suggestions", message_id="M-00002")] == ["new_enquiry"]
+
+
+def test_urgent_goes_first_in_the_inbox_note(store):
+    store.update("Inbox", {"message_id": "M-00001"}, {"note": "Called on Friday"})
+    claude_answers(extracted(urgent_reason="Fitter booked for Monday"), draft())
+    process_message(store, "M-00001")
+    assert one(store, "Inbox", message_id="M-00001")["note"] == "URGENT: Fitter booked for Monday | Called on Friday"
+
+
+def test_urgent_and_draft_error_share_the_note(store):
+    claude_answers(extracted(urgent_reason="Water leak"), AIError("Claude returned an empty draft"))
+    process_message(store, "M-00001")
+    assert one(store, "Inbox", message_id="M-00001")["note"] == "URGENT: Water leak | Claude returned an empty draft"
+
+
+def test_no_link_sender_when_the_channel_cell_is_filled(store):
+    store.update("Customers", {"customer_id": "C-0001"}, {"whatsapp": "07700 900111"})
+    store.append("Inbox", [inbox_row("M-00002", sender="+44 7700 900555", channel="whatsapp", body="Jo here")])
+    claude_answers(
+        MatchResult(decision="existing_order", order_id="HM-1001", customer_id="C-0001", confidence="high", reason="Signed Jo"),
+        extracted([]),
+        draft(),
+    )
+    process_message(store, "M-00002")
+    assert rows(store, "Suggestions", type="link_sender") == []
+
+
+def test_value_already_in_the_sheet_is_approved_without_a_write(store):
+    suggestion_id = process_paint(store)
+    store.update("OrderItems", {"order_id": "HM-1001", "item_no": 1}, {"paint_colour": "Hague Blue"})  # typed by hand
+
+    approve(store, suggestion_id, "Alex")
+
+    suggestion = one(store, "Suggestions", suggestion_id=suggestion_id)
+    assert suggestion["state"] == "approved" and "already in the sheet" in suggestion["note"].lower()
+    assert item(store)["paint_colour"] == "Hague Blue"
+    assert one(store, "SpecChanges", change_id="SC-00001")["new_value"] == "Hague Blue"
+
+
+def test_approve_all_safe_skips_values_the_rules_now_refuse(store):
+    process_paint(store)
+    store.replace_all("Catalogue", [row for row in CATALOGUE if row["name"] != "Hague Blue"])
+    assert approve_all_safe(store, "M-00001", "Alex") == 0
+    assert one(store, "Suggestions", field="paint_colour")["state"] == "pending"

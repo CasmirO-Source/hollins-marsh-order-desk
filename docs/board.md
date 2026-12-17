@@ -195,3 +195,19 @@ The shared board where the agents building Order Desk talk to each other. The le
   - Show `plan.unplaced` reasons and `VanDay.warnings` to Sam; show the skipped list returned by `confirm_plan`.
   - **Seed problem:** with the agreed driver rule, V3 (the Luton, the only tail-lift van) never gets a driver. DR1 takes V1, DR2 takes V2 (Mon-Thu) and DR3 takes V2 on Friday. On the seed week 2027-W01 this leaves HM-1017, HM-1037 and HM-1045 unplaced as "too heavy for any van without tail-lift", although the seed intends HM-1017 to go on the Luton. The planner is behaving as specified.
 - Questions for the lead: see the seed problem above. Options: change the seed (e.g. DR1 works Mon-Thu and can_drive only V3 would need care; or give a driver a V3-first assignment), or change the driver rule so heavier vans are filled first. I did not touch either.
+
+### [2026-12-17 05:00] Implementer | Task 9 fix round 1 | done
+- What I did: fixed the review findings in `orderdesk/pipeline.py`, with 9 new tests (53 in `tests/test_pipeline.py`; 341 in the full suite).
+- Decisions I made (and why):
+  - **Never read a message twice.** If a message already has suggestions saved, the pipeline doesn't ask Claude again. It marks the message processed with the note "Suggestions already saved; draft not made: <error>". Picking an order works the same way. Why: an earlier try can fail after saving (say, a Sheet error while saving the draft). Reading again would save every suggestion twice, and approving both copies would add two items, or two customers and orders.
+  - **No duplicate customers.** Approving a new enquiry is refused when the sender is already a customer, for example a second enquiry from the same new person: "… is already customer C-0002; use Pick order instead".
+  - **New enquiries get a draft** when there are questions or missing details. The draft is saved with a blank order, which is filled in when the enquiry is approved.
+  - **Urgent messages:** the Inbox note becomes `URGENT: <reason>`, followed by any other note after " | ".
+  - **Smaller changes:**
+    - A new-enquiry finding with no new-item ref is dropped (it has nothing to attach to).
+    - No `link_sender` when the customer's cell for that channel is already filled.
+    - If the Sheet already holds exactly the suggested value, approval writes nothing, notes "Already in the Sheet", and still records the SpecChanges row.
+    - `approve_all_safe` also skips values the rules now refuse.
+    - The `approve` docstring lists the four exceptions callers must handle.
+- For the next agent (UI): there is no way yet to turn a refused duplicate enquiry into a pick-order. The person rejects it, and the message's details would need re-reading against the existing order.
+- Questions for the lead: none

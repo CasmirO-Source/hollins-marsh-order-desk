@@ -88,11 +88,22 @@ def _process_safely(store: Store, message_id: str) -> ProcessOutcome:
         return ProcessOutcome(message_id, "error", None, 0, None, note)
 
 
+@dataclass
+class _Reading:
+    """What reading one message produced (used inside this module only)."""
+    suggestions: int = 0
+    draft_id: str | None = None
+    draft_error: str | None = None
+    urgent_reason: str | None = None  # set when the customer says something is urgent
+
+
 def process_message(store: Store, message_id: str) -> ProcessOutcome:
     """Turn one message into pending suggestions (and maybe a draft). Writes no order data."""
     message = _find(store, "Inbox", "message_id", message_id)
     if message["processed"] == "yes":
         return ProcessOutcome(message_id, "skipped", message["matched_order_id"] or None, 0, None, "Already processed")
+    if _saved_suggestions(store, message_id):
+        return _finish_half_done(store, message)
     try:
         return _read_message(store, message)
     except AIError as error:
@@ -104,69 +115,103 @@ def process_message(store: Store, message_id: str) -> ProcessOutcome:
         return ProcessOutcome(message_id, "error", None, 0, None, note)
 
 
+def _finish_half_done(store: Store, message: dict) -> ProcessOutcome:
+    """An earlier try saved this message's suggestions, then failed before finishing
+    (say, while saving the draft). Reading it again would save every suggestion twice,
+    and approving both copies would add two items, or two customers. So keep what was
+    saved, mark the message processed and say what is missing."""
+    note = f"Suggestions already saved; draft not made: {message['note'] or 'unknown problem'}"
+    _update_message(store, message["message_id"], {"processed": "yes", "note": note})
+    return ProcessOutcome(message["message_id"], "skipped", message["matched_order_id"] or None, 0, None, note)
+
+
 def _read_message(store: Store, message: dict) -> ProcessOutcome:
     """Match the message to an order, then suggest what the message means for it."""
     match = match_message(message, store.read("Customers"), store.read("Orders"))
     _update_message(store, message["message_id"], {"matched_order_id": match.order_id or ""})
 
-    draft_id, draft_error = None, None
     if match.decision == "existing_order":
-        count, draft_id, draft_error = _suggest_for_order(store, message, match.order_id)
+        reading = _suggest_for_order(store, message, match.order_id)
     elif match.decision == "new_enquiry":
-        count = _suggest_new_enquiry(store, message)
+        reading = _suggest_new_enquiry(store, message)
     elif match.decision == "not_an_order":
-        count = _add_suggestions(store, [_suggestion(message, "not_an_order", note=match.reason)])
+        reading = _Reading(_add_suggestions(store, [_suggestion(message, "not_an_order", note=match.reason)]))
     else:  # unsure: a person picks the order, and then the message is read for it
-        count = _add_suggestions(store, [_suggestion(message, "pick_order", note=match.reason)])
+        reading = _Reading(_add_suggestions(store, [_suggestion(message, "pick_order", note=match.reason)]))
 
-    changes = {"processed": "yes"}
-    if draft_error:
-        changes["note"] = draft_error
-    elif message["processed"] == "error":
-        changes["note"] = ""  # a retry worked, so the old error note no longer applies
-    _update_message(store, message["message_id"], changes)
-    return ProcessOutcome(message["message_id"], match.decision, match.order_id, count, draft_id, draft_error)
+    _update_message(store, message["message_id"], {"processed": "yes", "note": _inbox_note(message, reading)})
+    return ProcessOutcome(message["message_id"], match.decision, match.order_id,
+                          reading.suggestions, reading.draft_id, reading.draft_error)
 
 
-def _suggest_for_order(store: Store, message: dict, order_id: str) -> tuple[int, str | None, str | None]:
+def _suggest_for_order(store: Store, message: dict, order_id: str) -> _Reading:
     """Read a message about a known order: save suggestions, then draft a chase if needed.
 
-    Used for matched messages and again when a person picks the order for an
-    unsure one. Returns (number of suggestions, draft id, draft error).
+    Used for matched messages and again when a person picks the order for an unsure one.
     """
     order = _find(store, "Orders", "order_id", order_id)
     items = [item for item in store.read("OrderItems") if item["order_id"] == order_id]
+    customer = _find_or_blank(store, "Customers", "customer_id", order["customer_id"])
     catalogue = _catalogue(store)
     recent = _recent_messages(store, message, order_id)
     result = extract_spec(message, order, items, recent, catalogue)  # may raise AIError: nothing saved yet
 
     rows = _new_item_rows(message, result.new_items, catalogue, order_id)
-    rows += _finding_rows(message, result, catalogue, order_id, items)
-    if _is_new_sender(message["sender"], store.read("Customers")):
+    rows += _finding_rows(message, result.findings, result.new_items, catalogue, order_id, items)
+    if _should_link_sender(message, customer, store.read("Customers")):
         # Someone wrote from a number or address we don't have. Offer to save it
         # on the customer, so next time the match is instant.
         rows.append(_suggestion(message, "link_sender", order_id=order_id, value=message["sender"],
                                 note=f"Save as a contact for customer {order['customer_id']}"))
-    count = _add_suggestions(store, rows)
+    reading = _Reading(_add_suggestions(store, rows), urgent_reason=_urgent_reason(result))
 
-    draft_id, draft_error = _draft_if_needed(store, message, order, items, rows, result, catalogue, recent)
-    return count, draft_id, draft_error
+    missing = _still_missing(store, order_id, items, rows)
+    reading.draft_id, reading.draft_error = _draft_if_needed(
+        store, message, order, customer, items, missing, result.customer_questions, catalogue, recent)
+    return reading
 
 
-def _suggest_new_enquiry(store: Store, message: dict) -> int:
-    """Suggest a new customer and order, plus the items and details the message gives.
-
-    No chase draft yet: there is no order or customer until a person approves the enquiry.
-    """
+def _suggest_new_enquiry(store: Store, message: dict) -> _Reading:
+    """Suggest a new customer and order, plus the items and details the message gives."""
     catalogue = _catalogue(store)
     result = extract_spec(message, None, [], [], catalogue)  # may raise AIError: nothing saved yet
 
     details = result.contact.model_dump() if result.contact else {}
     details["sender"] = message["sender"]
+    # In a new enquiry every detail belongs to a new item. A finding with no item
+    # ref has nothing to attach to, so it is left out rather than saved as an orphan.
+    findings = [finding for finding in result.findings if finding.new_item_ref is not None]
     rows = [_suggestion(message, "new_enquiry", value=json.dumps(details))]
     rows += _new_item_rows(message, result.new_items, catalogue, order_id="")
-    rows += _finding_rows(message, result, catalogue, order_id="", items=[])
-    return _add_suggestions(store, rows)
+    rows += _finding_rows(message, findings, result.new_items, catalogue, order_id="", items=[])
+    reading = _Reading(_add_suggestions(store, rows), urgent_reason=_urgent_reason(result))
+
+    # The reply can be drafted now, so it is ready when the enquiry is approved.
+    # There is no order yet: approving the enquiry fills in the draft's order.
+    customer = {"name": details.get("name") or message["sender_name"]}
+    missing = _still_missing(store, "", [], rows)
+    reading.draft_id, reading.draft_error = _draft_if_needed(
+        store, message, {}, customer, [], missing, result.customer_questions, catalogue, [])
+    return reading
+
+
+def _urgent_reason(result: ExtractResult) -> str | None:
+    if not result.urgent:
+        return None
+    return result.urgent_reason or "see the message"
+
+
+def _inbox_note(message: dict, reading: _Reading) -> str:
+    """The Inbox note after reading: URGENT first, then a draft problem, then any
+    note already there. An old error note is dropped, because the retry worked."""
+    parts = []
+    if reading.urgent_reason is not None:
+        parts.append(f"URGENT: {reading.urgent_reason}")
+    if reading.draft_error:
+        parts.append(reading.draft_error)
+    if message["note"] and message["processed"] != "error":
+        parts.append(message["note"])
+    return " | ".join(parts)
 
 
 # --- Building suggestion rows (one small function per kind) -------------------------
@@ -176,12 +221,12 @@ def _suggestion(message: dict, kind: str, **fields) -> dict:
     return {"message_id": message["message_id"], "type": kind, "state": "pending", **fields}
 
 
-def _finding_rows(message: dict, result: ExtractResult, catalogue: Catalogue, order_id: str,
-                  items: list[dict]) -> list[dict]:
+def _finding_rows(message: dict, findings: list[FieldFinding], new_items: list[NewItem], catalogue: Catalogue,
+                  order_id: str, items: list[dict]) -> list[dict]:
     """One row per finding, skipping findings that would change nothing."""
     rows = []
-    for finding in result.findings:
-        row = _finding_row(message, finding, result.new_items, catalogue, order_id, items)
+    for finding in findings:
+        row = _finding_row(message, finding, new_items, catalogue, order_id, items)
         if row is not None:
             rows.append(row)
     return rows
@@ -268,18 +313,27 @@ def _ref_of(note: str) -> int | None:
     return int(found.group(1)) if found else None
 
 
-def _is_new_sender(sender: str, customers: list[dict]) -> bool:
-    """True if the sender is not blank and matches no customer's contact details.
+def _customer_with_sender(sender: str, customers: list[dict]) -> dict | None:
+    """The customer whose contact details include this sender, if any.
 
     Uses the same standard form as matching, so "+44 7700 900123" equals "07700900123".
     """
     wanted = normalise_sender(sender)
     if not wanted:
+        return None
+    for customer in customers:
+        if any(normalise_sender(customer.get(column, "")) == wanted for column in CONTACT_COLUMNS):
+            return customer
+    return None
+
+
+def _should_link_sender(message: dict, customer: dict, customers: list[dict]) -> bool:
+    """Offer to save the sender when no customer has it yet and the customer's
+    cell for this channel is empty. A filled-in contact is never replaced."""
+    column = CHANNEL_COLUMN.get(message["channel"])
+    if not normalise_sender(message["sender"]) or column is None or customer.get(column):
         return False
-    return not any(
-        normalise_sender(customer.get(column, "")) == wanted
-        for customer in customers for column in CONTACT_COLUMNS
-    )
+    return _customer_with_sender(message["sender"], customers) is None
 
 
 def _add_suggestions(store: Store, rows: list[dict]) -> int:
@@ -295,18 +349,18 @@ def _add_suggestions(store: Store, rows: list[dict]) -> int:
 
 # --- Chase drafts ---------------------------------------------------------------------
 
-def _draft_if_needed(store: Store, message: dict, order: dict, items: list[dict], new_rows: list[dict],
-                     result: ExtractResult, catalogue: Catalogue, recent: list[dict]) -> tuple[str | None, str | None]:
+def _draft_if_needed(store: Store, message: dict, order: dict, customer: dict, items: list[dict],
+                     missing: dict[int, list[str]], questions: list[str], catalogue: Catalogue,
+                     recent: list[dict]) -> tuple[str | None, str | None]:
     """Draft a chase if the order still needs details or the customer asked us something.
 
-    Returns (draft id, error text). At most one draft per message.
+    Returns (draft id, error text). At most one draft per message. `order` is
+    empty for a new enquiry, which has no order yet.
     """
-    missing = _still_missing(store, order["order_id"], items, new_rows)
-    if not missing and not result.customer_questions:
+    if not missing and not questions:
         return None, None
-    customer = _find_or_blank(store, "Customers", "customer_id", order["customer_id"])
     try:
-        body = draft_chase(order, customer, items, missing, result.customer_questions,
+        body = draft_chase(order, customer, items, missing, questions,
                            message["channel"], recent + [message], catalogue)
     except AIError as error:
         # The suggestions are already saved and still good, so the message counts
@@ -316,7 +370,7 @@ def _draft_if_needed(store: Store, message: dict, order: dict, items: list[dict]
 
     draft_id = store.next_id("Drafts", "draft_id", "D-", 5)
     store.append("Drafts", [{
-        "draft_id": draft_id, "order_id": order["order_id"], "message_id": message["message_id"],
+        "draft_id": draft_id, "order_id": order.get("order_id", ""), "message_id": message["message_id"],
         "channel": message["channel"], "body": body, "created_at": _now(), "state": "draft",
     }])
     return draft_id, None
@@ -355,6 +409,13 @@ def approve(store: Store, suggestion_id: str, reviewer: str, edited_value: str |
 
     `edited_value` lets the person correct the value first (field changes and
     new items), or names the chosen order for a pick_order suggestion.
+
+    Callers must handle:
+    - ValueError: not pending, a value the rules refuse, a step taken out of order,
+      or a new enquiry from someone who is already a customer.
+    - ChangedInSheet: the cell was edited by hand since; the suggestion stays pending.
+    - RowNotFound: the item, order or message has gone from the Sheet.
+    - AIError: picking an order re-reads the message and Claude failed; still pending.
     """
     suggestion = _pending_suggestion(store, suggestion_id)
     kind = suggestion["type"]
@@ -408,8 +469,10 @@ def approve_all_safe(store: Store, message_id: str, reviewer: str) -> int:
     for row in safe:
         try:
             approve(store, row["suggestion_id"], reviewer)
-        except (ChangedInSheet, RowNotFound):
-            continue  # changed in the Sheet, or its item has gone: left pending for a person
+        except (ChangedInSheet, RowNotFound, ValueError):
+            # Changed in the Sheet, its item has gone, or the rules now refuse
+            # the value (say the catalogue changed): left pending for a person.
+            continue
         approved += 1
     return approved
 
@@ -448,6 +511,11 @@ def _approve_new_item(store: Store, suggestion: dict, reviewer: str, edited_valu
 def _approve_new_enquiry(store: Store, suggestion: dict) -> None:
     """Create the customer and an Enquiry order, and move the message's item suggestions onto it."""
     message = _find(store, "Inbox", "message_id", suggestion["message_id"])
+    # Two messages from one new person give two enquiries. Once the first is
+    # approved, the second must not create the same customer again.
+    existing = _customer_with_sender(message["sender"], store.read("Customers"))
+    if existing:
+        raise ValueError(f"{message['sender']} is already customer {existing['customer_id']}; use Pick order instead")
     details = json.loads(suggestion["value"])
 
     customer_id = store.next_id("Customers", "customer_id", "C-", 4)
@@ -466,6 +534,9 @@ def _approve_new_enquiry(store: Store, suggestion: dict) -> None:
     for kind in ("new_item", "new_item_field"):
         for row in _pending_rows(store, message["message_id"], kind):
             store.update("Suggestions", {"suggestion_id": row["suggestion_id"]}, {"order_id": order_id})
+    for draft in store.read("Drafts"):  # a reply drafted before the order existed
+        if draft["message_id"] == message["message_id"] and not draft["order_id"]:
+            store.update("Drafts", {"draft_id": draft["draft_id"]}, {"order_id": order_id})
 
 
 def _approve_link_sender(store: Store, suggestion: dict) -> None:
@@ -491,10 +562,12 @@ def _approve_pick_order(store: Store, suggestion: dict, order_id: str | None) ->
     if order_id not in {order["order_id"] for order in store.read("Orders")}:
         raise ValueError(f"Choose an existing order to approve this (got {order_id!r})")
     message = _find(store, "Inbox", "message_id", suggestion["message_id"])
-    _count, _draft_id, draft_error = _suggest_for_order(store, message, order_id)
     changes = {"matched_order_id": order_id}
-    if draft_error:
-        changes["note"] = draft_error
+    # An earlier try may have saved the suggestions and then failed (say, saving
+    # the draft). Reading again would save them twice, so only read once.
+    already_read = any(row["type"] != "pick_order" for row in _saved_suggestions(store, message["message_id"]))
+    if not already_read:
+        changes["note"] = _inbox_note(message, _suggest_for_order(store, message, order_id))
     _update_message(store, message["message_id"], changes)
 
 
@@ -519,9 +592,13 @@ def _write_unless_changed(store: Store, suggestion: dict, tab: str, key: dict, c
     try:
         store.update(tab, key, changes, expect=expect)
     except StaleWrite as stale:
+        if _as_text(stale.actual) == _as_text(changes[stale.field]):
+            # Someone already typed exactly this value: nothing to write and
+            # nothing lost, so the approval goes ahead without a write.
+            _set_note(store, suggestion, "Already in the Sheet: nothing to write")
+            return
         now = _as_text(stale.actual) or "blank"
-        store.update("Suggestions", {"suggestion_id": suggestion["suggestion_id"]},
-                     {"note": f"Changed in the Sheet since this was suggested (now: {now})"})
+        _set_note(store, suggestion, f"Changed in the Sheet since this was suggested (now: {now})")
         raise ChangedInSheet(stale.field, stale.expected, stale.actual) from stale
 
 
@@ -558,6 +635,14 @@ def _dependants(store: Store, suggestion: dict) -> list[dict]:
         ref = _ref_of(suggestion["note"])
         return [row for row in _pending_rows(store, message_id, "new_item_field") if _ref_of(row["note"]) == ref]
     return []
+
+
+def _set_note(store: Store, suggestion: dict, note: str) -> None:
+    store.update("Suggestions", {"suggestion_id": suggestion["suggestion_id"]}, {"note": note})
+
+
+def _saved_suggestions(store: Store, message_id: str) -> list[dict]:
+    return [row for row in store.read("Suggestions") if row["message_id"] == message_id]
 
 
 def _pending_rows(store: Store, message_id: str, kind: str) -> list[dict]:
