@@ -21,6 +21,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Code review:** someone (or an agent) other than the author checking the code for mistakes before it's accepted.
 - **Coerce (`coerce_row`):** tidy a loosely typed value into the type the code expects, for example `"600 "` into the number 600 or `"Yes"` into `"yes"`.
 - **Commission:** the share of an order's value paid to a trade partner who referred it; here, the partner's rate times the net value of invoices paid that month.
+- **CSV:** a plain "comma-separated values" file that opens in Excel or Google Sheets; used for the commission statement download.
 - **Decimal (exact decimal maths):** Python's way of doing money sums exactly, so 0.1 + 0.2 is exactly 0.3. Ordinary floating-point numbers can be off by a tiny fraction.
 - **Depth tiers:** a ranking of features by how much polish they get, so the most important ones are protected if time runs short.
 - **Design spec:** a written description of what will be built and why, agreed before coding.

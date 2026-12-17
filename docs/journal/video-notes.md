@@ -27,6 +27,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Two planted traps: HM-1015 and HM-1016 are £40 out, so the invoice check catches them on camera. (20)
 - Today screen: what needs a person this morning. Inbox screen: each suggestion with the customer's own words highlighted and plain-word checks, approved with a click. (21)
 - The "80 emails" answer on screen: one page per order with what's still needed, the quote, a chase draft, "Ask about this order" and a full timeline. Every save checks a colleague hasn't changed the Sheet first. (23)
+- Back office: job cards, quotes and invoices as PDFs in a click; monthly commission statements as a CSV; the week's deliveries planned in one click, with anything that can't fit named. (24)
 - What I made: Order Desk (fill in once built).
 
 ## 2. How you worked: tools, steps, choices
@@ -54,6 +55,7 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - The reviewer found urgent complaints with nothing to approve were invisible, and that customer text could sneak in web code or formatting. Both fixed with tests. An agent's wrong claim was checked against the code and corrected on the board. (21)
 - Testing showed the only tail-lift van never got a driver, so the heavy stone-top order could never ship. The driver rule was fixed. (17)
 - Tests passed, but clicking through the real app found a bug (search lost the chosen order); fixed. Automated tests plus a human-style click-through. (23)
+- The reviewer caught that the invoice button worked before delivery, which would have quietly pulled an order off the delivery plan. Now invoices wait for delivery, proved by a test. (24)
 - The docs were tested on a fresh copy before being called "how to". The demo script was cut from about 9½ minutes of speech to about 7, and the mirror-cabinet example was added back: "timed against the clock, not my hopes". (22)
 
 ## 3. What you'd do next with Sam, given another week
