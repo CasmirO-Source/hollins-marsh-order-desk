@@ -6,11 +6,21 @@ A working prototype for Hollins & Marsh that cuts the admin around made-to-measu
 
 ## How it's built
 
-Planned, not yet built: a Python/Streamlit app ("Order Desk") that reads and writes the Google Sheet (or a local Excel copy), uses Claude to turn customer messages into suggestions a person approves, and uses plain rules for quotes, invoices, commissions and delivery planning. Design: `docs/superpowers/specs/2026-12-16-hollins-marsh-ops-design.md`. Build plan (16 tasks): `docs/superpowers/plans/2026-12-16-order-desk.md`. A lead agent hands tasks to sub-agents, who talk via the storyboard `docs/board.md`; a scribe keeps the build journal in `docs/journal/`; this wiki is the lead's memory.
+A Python/Streamlit app ("Order Desk"). Design: `docs/superpowers/specs/2026-12-16-hollins-marsh-ops-design.md`; plan: `docs/superpowers/plans/2026-12-16-order-desk.md`.
 
-## Current state (2026-12-16)
+- `orderdesk/`: the logic. `store` (Sheet and local Excel, see [store-and-sheet.md](store-and-sheet.md)), `rules` (catalogue, pricing, commissions, see [rules-and-money.md](rules-and-money.md)), `ai` and `pipeline.py` (see [ai-reading.md](ai-reading.md)), `paperwork` (job cards, invoices), `delivery` (see [delivery-planning.md](delivery-planning.md)), `seed` (invented business data), `evaluation.py`.
+- `app/`: Today plus pages 1 to 5 (see [screens.md](screens.md)).
+- `evals/`: the accuracy run. `data/`: demo workbook, fixtures and golden cases.
 
-Design written and reviewed; build plan written; storyboard and build journal running. Python virtualenv `.venv/` created with dependencies. No product code yet.
+Built by a lead agent handing 16 tasks to subagents with a review loop, a storyboard (`docs/board.md`) and a scribe keeping the [journal](../journal/README.md).
+
+## Current state (2026-12-17)
+
+**Works now:** the 5 screens; the message pipeline (match, extract, draft, approve); job cards and invoices; commissions; delivery planning; the evaluation code; the seed data (60 customers, 80 orders, 250 old and 30 new messages); about 480 tests passing.
+
+**In progress:** a final fix wave addressing the final review's list (first-render settings, rate-limit handling, demo script errors, quote and chase edge cases, `confirm_plan` safety).
+
+**Needs the candidate:** Claude sign-in, Google Sheet setup, the live accuracy run, and recording the video. See [open-questions.md](open-questions.md).
 
 ## Sources
 

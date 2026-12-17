@@ -23,3 +23,7 @@ A reviewer agent raised four gaps: where quote totals come from, whether approva
 ## [2026-12-16] task | Build plan, storyboard and journal
 
 Build plan written (`docs/superpowers/plans/2026-12-16-order-desk.md`, 16 tasks, subagent-driven). The candidate asked for a scribe agent documenting every step and a storyboard for agents to communicate: added `docs/board.md` and `docs/journal/` (scribe back-filled steps 01-07). Verified anthropic SDK 2.22 `beta.messages.parse` supports `output_format`, `output_config`, `betas`, `fallbacks`.
+
+## [2026-12-17] task | Build complete: wiki updated after tasks 1–16 and final review
+
+Added 14 build decisions to decisions.md, rewrote overview.md (paths and current state), replaced open-questions.md, and added five system pages: store-and-sheet, ai-reading, rules-and-money, screens, delivery-planning. The final fix wave was still running when this was written.

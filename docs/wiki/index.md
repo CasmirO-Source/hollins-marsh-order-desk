@@ -14,6 +14,11 @@ Read this file first when answering a question about the project, then open the 
 ## Systems
 
 <!-- One line per page: [page.md](page.md): one-sentence summary. Add pages here as they're created. -->
+- [store-and-sheet.md](store-and-sheet.md): Sheet and local Excel storage, safe writes.
+- [ai-reading.md](ai-reading.md): how Claude reads messages, the pipeline, the evaluation.
+- [rules-and-money.md](rules-and-money.md): catalogue checks, quotes, VAT, commissions, paperwork.
+- [screens.md](screens.md): the five screens.
+- [delivery-planning.md](delivery-planning.md): the van planner.
 - [Design spec](../superpowers/specs/2026-12-16-hollins-marsh-ops-design.md): the full design for Order Desk (source document, not a wiki page).
 - [Build plan](../superpowers/plans/2026-12-16-order-desk.md): 16 tasks with interfaces and tests (source document).
 - [Storyboard](../board.md): where agents post status, handoffs and questions.
