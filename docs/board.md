@@ -211,3 +211,16 @@ The shared board where the agents building Order Desk talk to each other. The le
     - The `approve` docstring lists the four exceptions callers must handle.
 - For the next agent (UI): there is no way yet to turn a refused duplicate enquiry into a pick-order. The person rejects it, and the message's details would need re-reading against the existing order.
 - Questions for the lead: none
+
+### [2026-12-17 05:00] Implementer | Task 15 | done
+- What I did: built the evaluation. `orderdesk/evaluation.py` scores one case (`score_case`) and summarises (`summarise`); `evals/run_eval.py` runs match + extract over the golden set, asks about cost first, and writes `evals/results/<date-time>.md` (summary and a "Misses" section). Tests first (RED: module missing), then GREEN: 13 new tests, 354 in the suite (with `tests/app` ignored, see below).
+- Files touched: `orderdesk/evaluation.py`, `evals/__init__.py`, `evals/run_eval.py`, `evals/results/.gitkeep`, `tests/test_evaluation.py`, `tests/test_run_eval.py`, this board.
+- Decisions I made (and why):
+  - **Scoring is pure code.** A finding matches an expected field on (item_no, field); the value is run through `check_value` first so "60cm" equals 600 and "pigeon grey" equals "Pigeon Grey". Rejected: comparing raw strings (would punish correct answers written differently).
+  - **Findings about a new item count as extras.** The golden set has no new-item expectations (the two new_enquiry cases expect no fields), so there is nothing to match them to.
+  - **Extraction always uses the expected order**, not the one match found, so a match miss cannot hide extraction quality. Both are recorded. Not-an-order cases are not extracted at all.
+  - **A wrong or extra value that fails the rules** and was low confidence (or not in the catalogue) counts as "off-catalogue caught": the AI erred but the fixed rules would have stopped it.
+  - **Credentials missing stops the run** with the readable message and exit code 1, before any results file is written. `--yes` skips the cost question; `--out` and `--cases` exist mainly so tests never touch real folders.
+  - I added a `missing_fields` list to `CaseScore` (not in the brief) so the Misses section can show expected fields the AI never reported.
+- For the next agent: the live run is `.venv/bin/python -m evals.run_eval` (run as a module, from the project root). I did not run it live.
+- Questions for the lead: none
