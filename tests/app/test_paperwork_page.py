@@ -188,6 +188,25 @@ def test_invoice_is_created_on_click_and_offered_for_download(seeded_store, open
     assert "INV-2026-0018" in app.success[0].value
 
 
+def test_an_order_whose_status_changes_as_the_invoice_is_made_is_not_invoiced(seeded_store, open_page, monkeypatch):
+    app = choose(open_paperwork(seeded_store, open_page), "HM-1034")  # Delivered
+    real_update = seeded_store.update
+
+    def someone_types_first(tab, key, changes, expect=None):
+        """Someone sets the status by hand in the moment between the page's read and our write."""
+        if changes == {"status": "Invoiced"}:
+            real_update("Orders", key, {"status": "In production"})
+        return real_update(tab, key, changes, expect)
+
+    monkeypatch.setattr(seeded_store, "update", someone_types_first)
+    make_invoice(app)
+
+    assert not app.exception
+    assert "someone changed 'status' in the Sheet" in app.error[0].value
+    assert invoices_for(seeded_store, "HM-1034") == []
+    assert status_of(seeded_store, "HM-1034") == "In production"
+
+
 def test_an_existing_invoice_is_drawn_again_without_a_new_row(seeded_store, open_page):
     before = len(seeded_store.read("Invoices"))
 

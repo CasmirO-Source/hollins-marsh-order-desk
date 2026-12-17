@@ -21,7 +21,7 @@ TOTAL = 2394.00
 
 
 def _order(order_id, **changes):
-    row = {"order_id": order_id, "customer_id": "C-0001", "status": "Quoted", "fitting": "no",
+    row = {"order_id": order_id, "customer_id": "C-0001", "status": "Delivered", "fitting": "no",
            "delivery_postcode": "KT1 2AB"}
     row.update(changes)
     return row
@@ -106,7 +106,19 @@ def test_mismatch_propagates_and_writes_nothing(store):
     with pytest.raises(QuoteMismatch):
         create_invoice(store, "HM-1001")
     assert store.read("Invoices") == []
-    assert _order_row(store)["status"] == "Quoted"
+    assert _order_row(store)["status"] == "Delivered"
+
+
+def test_only_a_delivered_order_gets_a_new_invoice(store):
+    """Checked by the rules as well as the page: invoicing an order still in the
+    workshop would quietly take it off the delivery plan."""
+    from orderdesk.store.base import StaleWrite
+    store.update("Orders", {"order_id": "HM-1001"}, {"status": "In production"})
+    with pytest.raises(StaleWrite) as caught:
+        create_invoice(store, "HM-1001")
+    assert caught.value.actual == "In production"
+    assert store.read("Invoices") == []  # the status is checked before the invoice row is added
+    assert _order_row(store)["status"] == "In production"
 
 
 def test_balance_never_below_zero_and_blank_deposit_is_zero(store):

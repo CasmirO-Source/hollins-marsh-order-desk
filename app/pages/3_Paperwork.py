@@ -19,7 +19,7 @@ from orderdesk.rules.pricing import IncompleteSpec, NeedsBespokePrice, QuoteMism
 from orderdesk.store.base import RowNotFound, StaleWrite
 
 # Everything create_invoice can refuse with. Each gets a plain sentence from explain().
-INVOICE_PROBLEMS = (QuoteMismatch, IncompleteSpec, NeedsBespokePrice, InvoiceChanged, RowNotFound,
+INVOICE_PROBLEMS = (QuoteMismatch, IncompleteSpec, NeedsBespokePrice, InvoiceChanged, RowNotFound, StaleWrite,
                     InvalidOperation, ValueError)
 TABLE_COLUMNS = [2, 2, 2, 2, 2, 2, 1]  # relative widths of the invoice table's columns
 

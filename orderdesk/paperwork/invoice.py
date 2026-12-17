@@ -155,12 +155,15 @@ def create_invoice(store: Store, order_id: str) -> InvoiceResult:
         invoice_no = store.next_id("Invoices", "invoice_no", f"INV-{issued.year}-", 4)
         deposit = Decimal(str(order["deposit_paid"] or 0))  # blank deposit means 0
         balance = max(quote.total - deposit, ZERO)
+        # Only a delivered order is invoiced: invoicing one still in the workshop would
+        # take it off the delivery plan. The status goes first, so a refusal (StaleWrite)
+        # leaves no invoice row behind.
+        store.update("Orders", {"order_id": order_id}, {"status": "Invoiced"}, expect={"status": "Delivered"})
         store.append("Invoices", [{
             "invoice_no": invoice_no, "order_id": order_id, "issued": issued.isoformat(),
             "net": _money_value(quote.net), "vat": _money_value(quote.vat),
             "total": _money_value(quote.total), "deposit_applied": _money_value(deposit),
             "balance_due": _money_value(balance), "paid": "no"}])
-        store.update("Orders", {"order_id": order_id}, {"status": "Invoiced"})
 
     balance = max(quote.total - deposit, ZERO)
     pdf = invoice_pdf(order, customer, quote, invoice_no, issued, deposit)
