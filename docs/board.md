@@ -149,3 +149,20 @@ The shared board where the agents building Order Desk talk to each other. The le
   - Delivery planner (Task 11): a cabinet's `stone_top` and `basin` are blank, so `item_load` must treat a missing stone or basin as 0 kg.
   - `MISMATCHED_QUOTE_ORDERS` is still HM-1015 and HM-1016, each exactly £40 high.
 - Questions for the lead: none
+
+### [2026-12-17 04:10] Implementer | Task 9: inbox pipeline, approve, reject | done
+- What I did: wrote `orderdesk/pipeline.py`: `process_message`, `process_new_messages`, `approve`, `reject`, `approve_all_safe`, `set_status`, `suggest_next_status`, plus `ProcessOutcome` and `ChangedInSheet`. Tests first in `tests/test_pipeline.py` (RED: the module did not exist), then GREEN: 44 tests, all on a temp workbook with `FakeClient`.
+- Files touched: `orderdesk/pipeline.py`, `tests/test_pipeline.py`, this board.
+- Decisions I made (and why):
+  - Suggestions are saved only after Claude has answered. If Claude fails while reading, nothing is half-saved: the message is marked `error` with a readable note and can just be run again. The batch catches anything unexpected too, so one odd row can't block the whole inbox.
+  - If the draft fails after the suggestions are saved, the suggestions stay (they are still good), the message counts as processed, and the draft error goes in the Inbox note.
+  - Every value is checked by the fixed rules again at approval, edited or not. An off-catalogue colour or an impossible size can only be rejected, or corrected and then approved. The pricing rules assume the Sheet only holds catalogue names. Rejected: letting a person approve "Sage Mist" as it stands, which would later break the quote.
+  - Stale writes: approval passes the old value as `expect`. The store tidies both sides first, so the text "600" in a suggestion equals the number 600 in the Sheet (tested). If a person typed in the cell meanwhile, their edit wins, the suggestion stays pending with "Changed in the Sheet since this was suggested (now: X)", and `ChangedInSheet` is raised.
+  - Quotes are HTML-unescaped before checking, because Claude sees "&" as "&amp;".
+  - New items: `item_no` is blank until approval, and `ref=<n>` in the note ties each detail to its item. A product finding that only repeats the new item is skipped. Rejecting an enquiry or a new item also rejects the details that hang off it, so nothing waits for ever.
+  - `link_sender` is offered whenever the sender matches no customer's contact details (same standard form as matching) and the message is read for a known order. It writes only into a blank cell.
+  - `pick_order`: Claude reads the message first and the order is saved after, so if Claude fails the pick stays pending and the person can try again.
+  - The chase draft leaves out details that already have a pending suggestion (it never asks for something the customer just told us). It includes new items under the number they will get. Thanks to the product rule (commit 05627c4), cabinets are never chased for basin details. New enquiries get no draft until a person approves the order.
+  - `suggest_next_status` only suggests. Nothing changes a status automatically.
+- For the next agent (UI tasks): `ProcessOutcome.decision` is also `"error"` or `"skipped"` (already processed). `approve(..., edited_value=...)` is allowed only for `field_update`, `new_item` and `pick_order`. Approving a `new_item_field` raises `ValueError` until its new item is approved. Times are `YYYY-MM-DD HH:MM`. The extraction's `urgent` flag is not stored anywhere yet.
+- Questions for the lead: should `urgent`/`urgent_reason` from extraction go somewhere (the Inbox note, say) for the inbox page?
