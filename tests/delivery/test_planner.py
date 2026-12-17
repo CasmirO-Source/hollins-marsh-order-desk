@@ -253,14 +253,13 @@ def ready_orders(store, ids, status="Ready for delivery"):
     store.append("Orders", [order(i, status=status) for i in ids])
 
 
+OTHER_WEEK_ROW = {"plan_week": "2026-W52", "day": "Mon", "van_id": "V1", "driver_id": "DR1", "stop_no": 1,
+                  "order_id": "HM-0", "postcode": "GU2 1AA", "est_arrival": "09:00", "state": "confirmed"}
+
+
 def test_confirm_plan_writes_rows_and_statuses_and_keeps_other_weeks(store):
     ready_orders(store, ["HM-1", "HM-2"])
-    store.append("Deliveries", [
-        {"plan_week": "2026-W52", "day": "Mon", "van_id": "V1", "driver_id": "DR1", "stop_no": 1,
-         "order_id": "HM-0", "postcode": "GU2 1AA", "est_arrival": "09:00", "state": "confirmed"},
-        {"plan_week": WEEK, "day": "Fri", "van_id": "V1", "driver_id": "DR1", "stop_no": 1,
-         "order_id": "OLD", "postcode": "GU2 1AA", "est_arrival": "09:00", "state": "confirmed"},
-    ])
+    store.append("Deliveries", [OTHER_WEEK_ROW])
     result = plan([order("HM-1"), order("HM-2", "GU3 1AA")], [item("HM-1"), item("HM-2")])
     skipped = confirm_plan(store, result)
     assert skipped == []
@@ -281,6 +280,39 @@ def test_confirm_plan_skips_orders_whose_status_changed(store):
     assert [r["order_id"] for r in store.read("Deliveries")] == ["HM-1"]
     statuses = {o["order_id"]: o["status"] for o in store.read("Orders")}
     assert statuses == {"HM-1": "Delivery booked", "HM-2": "Cancelled"}
+
+
+def test_confirm_plan_skips_an_order_deleted_from_the_sheet_and_books_the_rest(store):
+    ready_orders(store, ["HM-1", "HM-2"])
+    result = plan([order("HM-1"), order("HM-2"), order("HM-3")], [item("HM-1"), item("HM-2"), item("HM-3")])
+    # HM-3 was in the plan but someone deleted its row before Confirm was pressed.
+    skipped = confirm_plan(store, result)
+    assert skipped == ["HM-3"]
+    rows = store.read("Deliveries")
+    assert [r["order_id"] for r in rows] == ["HM-1", "HM-2"]
+    assert [r["stop_no"] for r in rows] == [1, 2]  # no gap where HM-3 would have been
+
+
+def test_confirm_plan_checks_every_order_before_writing_anything(store, monkeypatch):
+    """Orders are read once and the skipped ones set aside first, so no write
+    happens for a plan whose orders can't be found."""
+    store.append("Orders", [order("HM-1", status="Cancelled")])
+    result = plan([order("HM-1"), order("HM-2")], [item("HM-1"), item("HM-2")])  # HM-2 is not in the Sheet
+    writes = []
+    monkeypatch.setattr(store, "update", lambda *args, **kwargs: writes.append(args))
+    assert confirm_plan(store, result) == ["HM-1", "HM-2"]
+    assert writes == []
+    assert store.read("Deliveries") == []
+
+
+def test_confirm_plan_refuses_a_week_that_already_has_deliveries(store):
+    ready_orders(store, ["HM-1"])
+    store.append("Deliveries", [{**OTHER_WEEK_ROW, "plan_week": WEEK, "order_id": "OLD"}])
+    result = plan([order("HM-1")], [item("HM-1")])
+    with pytest.raises(ValueError, match="already has deliveries"):
+        confirm_plan(store, result)
+    assert [r["order_id"] for r in store.read("Deliveries")] == ["OLD"]  # left as it was
+    assert store.read("Orders")[0]["status"] == "Ready for delivery"
 
 
 # The seed's shape: V3 is the only tail-lift van and the drivers have different options.

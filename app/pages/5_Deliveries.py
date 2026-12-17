@@ -10,7 +10,6 @@ from back_office import DEFAULT_WEEK, day_date, load_percent, upcoming_weeks
 from common import catalogue, flash, order_link, page_setup, plain, show_flash, store
 from orderdesk.config import today
 from orderdesk.delivery.planner import DAYS, READY, Plan, VanDay, confirm_plan, move_order, plan_week
-from orderdesk.store.base import RowNotFound
 
 
 # --- Making and changing the plan (kept in the session, not the Sheet) ---------------------------
@@ -51,16 +50,15 @@ def confirm(plan: Plan) -> None:
     """Write the plan to the Deliveries tab and book each order, then remember what happened."""
     try:
         skipped = confirm_plan(store(), plan)
-    except RowNotFound:
-        st.error("An order in this plan is no longer in the Sheet, so the Deliveries tab was not updated. "
-                 "Orders earlier in the plan may already show 'Delivery booked': check the Orders tab and set "
-                 "them back to 'Ready for delivery', then plan the week again.")
+    except ValueError:  # the week was confirmed meanwhile, say in another browser tab
+        st.error(f"{plan.week} already has confirmed deliveries in the Sheet, so nothing was written. "
+                 "Reload the page to see them.")
         return
     placed = sum(len(van_day.stops) for van_day in plan.van_days)
     statuses = {row["order_id"]: row["status"] for row in store().read("Orders")}
     st.session_state["delivery_confirmed"] = {
         "week": plan.week, "booked": placed - len(skipped),
-        "skipped": [(order_id, statuses.get(order_id, "")) for order_id in skipped]}
+        "skipped": [(order_id, statuses.get(order_id)) for order_id in skipped]}  # None: deleted from the Sheet
     del st.session_state["delivery_plan"]  # it is in the Sheet now; this stops it being confirmed twice
     st.rerun()
 
@@ -80,8 +78,11 @@ def show_confirmed(week: str) -> None:
         return
     st.success(f"Plan for {week} confirmed: {confirmed['booked']} deliveries written to the Deliveries tab.")
     for order_id, status in confirmed["skipped"]:
-        st.warning(f"{order_id} was skipped: its status changed in the Sheet after the plan was made "
-                   f"(it is now '{plain(status)}', not '{READY}'), so it was not booked.")
+        if status is None:
+            st.warning(f"{order_id} was skipped: it is no longer in the Sheet, so it was not booked.")
+        else:
+            st.warning(f"{order_id} was skipped: its status changed in the Sheet after the plan was made "
+                       f"(it is now '{plain(status)}', not '{READY}'), so it was not booked.")
 
 
 def van_card(van_day: VanDay, van_names: dict[str, str], driver_names: dict[str, str]) -> None:
@@ -138,11 +139,10 @@ show_confirmed(week)
 
 already = [row for row in store().read("Deliveries") if row["plan_week"] == week]
 if already:
-    # confirm_plan replaces the whole week, and orders booked last time are no longer "Ready for delivery",
-    # so a second confirm would drop them. Confirm stays switched off until a person clears the week.
-    st.warning(f"{week} already has {len(already)} confirmed deliveries in the Deliveries tab. Confirming another "
-               "plan would replace them, so Confirm is switched off for this week. To change this week, "
-               "edit the Deliveries tab in the Sheet.")
+    # Orders booked last time are no longer "Ready for delivery", so a second plan would leave them out,
+    # and confirm_plan refuses a week that already has rows. Confirm stays off until a person clears the week.
+    st.warning(f"{week} already has {len(already)} confirmed deliveries in the Deliveries tab, so Confirm is "
+               "switched off for this week. To change this week, edit the Deliveries tab in the Sheet.")
 
 if st.button("Plan this week", key="plan", type="primary", icon=":material/local_shipping:"):
     make_plan(week)

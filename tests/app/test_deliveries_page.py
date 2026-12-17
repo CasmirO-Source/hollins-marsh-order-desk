@@ -147,20 +147,22 @@ def test_moving_to_a_van_with_no_driver_that_day_says_why(seeded_store, open_pag
     assert "no van V2 with a driver on Mon" in app.warning[-1].value
 
 
-def test_an_order_deleted_from_the_sheet_gives_a_plain_message(seeded_store, open_page):
+def test_an_order_deleted_from_the_sheet_is_skipped_and_named(seeded_store, open_page):
     app = plan_this_week(open_deliveries(seeded_store, open_page))
-    # HM-1046 is Monday V1's second stop, so HM-1042 (the first) is booked before the gap is found.
+    planned = {stop.order_id for van_day in app.session_state["delivery_plan"].van_days for stop in van_day.stops}
+    # HM-1046 is Monday V1's second stop. Every order is checked before any write,
+    # so it is skipped and named, and no order is left booked without a Deliveries row.
     seeded_store.replace_all("Orders", [row for row in seeded_store.read("Orders") if row["order_id"] != "HM-1046"])
 
     confirm(app)
 
     assert not app.exception
-    assert "no longer in the Sheet" in app.error[0].value
-    # Known gap in confirm_plan (Task 11), recorded so a fix shows up here: the orders before the
-    # missing one are already booked, and no Deliveries rows are written. Once confirm_plan checks every
-    # order before writing, HM-1042 should still be "Ready for delivery": update this test then.
-    assert status_of(seeded_store, "HM-1042") == "Delivery booked"
-    assert week_rows(seeded_store) == []
+    assert any(warning.value == "HM-1046 was skipped: it is no longer in the Sheet, so it was not booked."
+               for warning in app.warning)
+    booked = {row["order_id"] for row in seeded_store.read("Orders")
+              if row["order_id"] in planned and row["status"] == "Delivery booked"}
+    assert booked == {row["order_id"] for row in week_rows(seeded_store)}  # nothing booked without its row
+    assert booked == planned - {"HM-1046"}
 
 
 def test_van_and_driver_names_are_shown_as_typed_not_as_markdown(seeded_store, open_page):

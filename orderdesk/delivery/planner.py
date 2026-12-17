@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 
 from orderdesk.rules.catalogue import Catalogue
 from orderdesk.seed.reference import WORKSHOP
-from orderdesk.store import Store, StaleWrite
+from orderdesk.store import RowNotFound, Store, StaleWrite
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 PACKAGING_FACTOR = 1.3      # boxes and padding make an item take more room than its size
@@ -359,19 +359,29 @@ def move_order(plan: Plan, order_id: str, day: str, van_id: str) -> Plan:
 def confirm_plan(store: Store, plan: Plan) -> list[str]:
     """Write the plan to the Sheet and book each placed order.
 
-    Returns the order ids that were skipped because their status is no longer
-    "Ready for delivery" (someone changed it since the plan was made). Only this
-    week's Deliveries rows are replaced; other weeks stay.
+    Returns the order ids that were skipped: deleted from the Sheet, or no longer
+    "Ready for delivery" (someone changed them since the plan was made). Orders
+    are read once and checked before any write, so a missing order can't leave
+    the plan half-booked. The week's rows are added with append, so other weeks
+    are never rewritten; a week that already has rows is refused with ValueError
+    (a person clears it in the Sheet first).
     """
-    skipped: list[str] = []
+    if any(row["plan_week"] == plan.week for row in store.read("Deliveries")):
+        raise ValueError(f"{plan.week} already has deliveries in the Sheet")
+    statuses = {row["order_id"]: row["status"] for row in store.read("Orders")}
+    planned = [stop.order_id for van_day in plan.van_days for stop in van_day.stops]
+    skipped = [order_id for order_id in planned if statuses.get(order_id) != READY]
+
     rows: list[dict] = []
     for van_day in plan.van_days:
         stop_no = 0
         for stop in van_day.stops:
+            if stop.order_id in skipped:
+                continue
             try:
                 store.update("Orders", {"order_id": stop.order_id}, {"status": BOOKED},
                              expect={"status": READY})
-            except StaleWrite:
+            except (StaleWrite, RowNotFound):  # changed or deleted in the moment since we read it
                 skipped.append(stop.order_id)
                 continue
             stop_no += 1
@@ -379,6 +389,5 @@ def confirm_plan(store: Store, plan: Plan) -> list[str]:
                          "driver_id": van_day.driver_id or "", "stop_no": stop_no,
                          "order_id": stop.order_id, "postcode": stop.postcode,
                          "est_arrival": stop.eta, "state": "confirmed"})
-    other_weeks = [r for r in store.read("Deliveries") if r["plan_week"] != plan.week]
-    store.replace_all("Deliveries", other_weeks + rows)
+    store.append("Deliveries", rows)
     return skipped
