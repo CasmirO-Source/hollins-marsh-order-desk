@@ -122,3 +122,50 @@ def test_invoice_pdf_text_survives_awkward_characters():
     pdf = invoice_pdf({"order_id": "HM-1"}, {"name": "A B"}, quote, "INV-2026-0001",
                       date(2026, 12, 17), Decimal("0"))
     assert b"Payment within 14 days" in pdf and b"Bank details on request" in pdf
+
+
+def _add_adjustment(store):
+    store.append("OrderAdjustments", [{"adjustment_id": "A-0001", "order_id": "HM-1001",
+                                       "description": "Cut-out", "amount_ex_vat": 100}])
+
+
+def test_changed_order_refuses_to_redraw_after_recalculation(store):
+    from orderdesk.paperwork.invoice import InvoiceChanged
+    create_invoice(store, "HM-1001")
+    _add_adjustment(store)
+    calculate_and_save_quote(store, "HM-1001")  # the Sheet total now agrees with the new price
+    with pytest.raises(InvoiceChanged) as error:
+        create_invoice(store, "HM-1001")
+    assert error.value.invoice_no == "INV-2026-0001"
+    assert (error.value.stored_total, error.value.current_total) == (Decimal("2394.00"), Decimal("2514.00"))
+    assert "changed since the invoice" in str(error.value) or "has changed since invoice" in str(error.value)
+
+
+def test_changed_order_with_blank_total_also_refuses(store):
+    from orderdesk.paperwork.invoice import InvoiceChanged
+    create_invoice(store, "HM-1001")
+    _add_adjustment(store)  # order total cell is blank, so the mismatch check cannot catch this
+    with pytest.raises(InvoiceChanged):
+        create_invoice(store, "HM-1001")
+
+
+def test_unknown_order_is_a_clear_error(store):
+    from orderdesk.store.base import RowNotFound
+    with pytest.raises(RowNotFound):
+        create_invoice(store, "HM-9999")
+
+
+def test_quote_pdf_shows_total(store):
+    from orderdesk.paperwork.invoice import quote_pdf
+    from orderdesk.rules.pricing import Quote, QuoteLine
+    quote = Quote([QuoteLine("Delivery", Decimal("100"))], Decimal("100.00"), Decimal("20.00"), Decimal("120.00"))
+    pdf = quote_pdf({"order_id": "HM-1"}, {"name": "A B"}, quote)
+    assert pdf.startswith(b"%PDF") and b"120.00" in pdf
+
+
+def test_long_descriptions_wrap_without_crashing():
+    from orderdesk.rules.pricing import Quote, QuoteLine
+    quote = Quote([QuoteLine("word " * 80, Decimal("100")), QuoteLine("x" * 200, Decimal("5"))],
+                  Decimal("105.00"), Decimal("21.00"), Decimal("126.00"))
+    pdf = invoice_pdf({"order_id": "HM-1"}, {"name": "A B"}, quote, "INV-2026-0001", date(2026, 12, 17), Decimal("0"))
+    assert pdf.startswith(b"%PDF") and b"126.00" in pdf

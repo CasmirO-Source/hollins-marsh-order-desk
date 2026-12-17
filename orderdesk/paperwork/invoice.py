@@ -4,12 +4,26 @@ from datetime import date
 from decimal import Decimal
 
 from orderdesk.config import today
-from orderdesk.paperwork.pdf import line, money, new_pdf, safe_text, to_bytes
+from orderdesk.paperwork.pdf import line, line_height, money, new_pdf, safe_text, to_bytes, wrapped_height
 from orderdesk.rules.catalogue import Catalogue
 from orderdesk.rules.pricing import Quote, build_quote, check_invoice_allowed
-from orderdesk.store.base import Store
+from orderdesk.store.base import RowNotFound, Store
 
 ZERO = Decimal("0.00")
+DESCRIPTION_WIDTH = 130  # mm; the amount column takes the rest of the page
+
+
+class InvoiceChanged(Exception):
+    """The order no longer adds up to the invoice already issued for it."""
+
+    def __init__(self, invoice_no: str, stored_total: Decimal, current_total: Decimal) -> None:
+        self.invoice_no = invoice_no
+        self.stored_total = stored_total
+        self.current_total = current_total
+        super().__init__(
+            f"The order has changed since invoice {invoice_no} was issued "
+            f"(invoice total {stored_total}, order now {current_total}). "
+            "A person must decide: issue a new invoice or correct the order.")
 
 
 @dataclass
@@ -23,7 +37,9 @@ class InvoiceResult:
 
 def _load_order(store: Store, order_id: str) -> "tuple[dict, dict, list[dict], list[dict]]":
     """The order, its customer, its items (in item order) and its adjustments."""
-    order = next(row for row in store.read("Orders") if row["order_id"] == order_id)
+    order = next((row for row in store.read("Orders") if row["order_id"] == order_id), None)
+    if order is None:
+        raise RowNotFound(f"Order {order_id} not found")
     customer = next((row for row in store.read("Customers") if row["customer_id"] == order["customer_id"]), {})
     items = sorted((row for row in store.read("OrderItems") if row["order_id"] == order_id),
                    key=lambda row: row["item_no"])
@@ -55,9 +71,20 @@ def calculate_and_save_quote(store: Store, order_id: str) -> Quote:
 
 
 def _lines_table(pdf, quote: Quote) -> None:
+    """One row per quote line: the description wraps in its column, the amount sits on its first line."""
+    height = line_height(10)
+    pdf.set_font("Helvetica", "", 10)
     for quote_line in quote.lines:
-        pdf.cell(130, 6, safe_text(quote_line.description))
-        pdf.cell(0, 6, money(quote_line.amount_ex_vat), align="R", new_x="LMARGIN", new_y="NEXT")
+        text = safe_text(quote_line.description)
+        if pdf.will_page_break(wrapped_height(pdf, text, DESCRIPTION_WIDTH)):
+            pdf.add_page()
+            pdf.set_font("Helvetica", "", 10)
+        top, left = pdf.get_y(), pdf.l_margin
+        pdf.multi_cell(DESCRIPTION_WIDTH, height, text, new_x="LEFT", new_y="NEXT")
+        bottom = pdf.get_y()
+        pdf.set_xy(left + DESCRIPTION_WIDTH, top)
+        pdf.cell(0, height, money(quote_line.amount_ex_vat), align="R")
+        pdf.set_y(bottom)
     pdf.ln(2)
 
 
@@ -98,6 +125,13 @@ def invoice_pdf(order: dict, customer: dict, quote: Quote, invoice_no: str,
     return to_bytes(pdf)
 
 
+def _check_unchanged(existing: dict, quote: Quote) -> None:
+    """Refuse to redraw an invoice whose figures no longer match the order."""
+    pairs = [(existing["net"], quote.net), (existing["vat"], quote.vat), (existing["total"], quote.total)]
+    if any(Decimal(str(stored or 0)).quantize(ZERO) != current for stored, current in pairs):
+        raise InvoiceChanged(existing["invoice_no"], Decimal(str(existing["total"] or 0)).quantize(ZERO), quote.total)
+
+
 def create_invoice(store: Store, order_id: str) -> InvoiceResult:
     """Invoice an order once. A second call redraws the PDF and changes nothing else.
 
@@ -111,6 +145,7 @@ def create_invoice(store: Store, order_id: str) -> InvoiceResult:
     existing = next((row for row in store.read("Invoices") if row["order_id"] == order_id), None)
     if existing:
         invoice_no = existing["invoice_no"]
+        _check_unchanged(existing, quote)
         issued = date.fromisoformat(existing["issued"])
         deposit = Decimal(str(existing["deposit_applied"] or 0))
     else:

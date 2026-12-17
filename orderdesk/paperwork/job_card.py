@@ -3,7 +3,7 @@
 Why: the workshop only needs the spec. A loud banner stops anyone starting
 work on an order that is still missing decisions.
 """
-from orderdesk.paperwork.pdf import line, new_pdf, safe_text, to_bytes
+from orderdesk.paperwork.pdf import line, new_pdf, safe_text, to_bytes, wrapped_height
 from orderdesk.rules.spec import missing_fields
 
 OPTIONS = [("Paint", "paint_colour"), ("Stone top", "stone_top"), ("Basin", "basin"),
@@ -29,17 +29,29 @@ def _not_ready_banner(pdf, items: "list[dict]") -> None:
     pdf.ln(3)
 
 
-def _item_block(pdf, item: dict) -> None:
-    pdf.ln(3)
-    line(pdf, f"Item {item['item_no']}: {item.get('product') or '(product not set)'}", 12, bold=True)
+def _item_lines(item: dict) -> "list[tuple[str, int, bool]]":
+    """The (text, font size, bold) lines of one item block."""
+    product = item.get("product") or "(product not set)"
     size = " x ".join(str(item.get(key) or "?") for key in ("width_mm", "depth_mm", "height_mm"))
-    line(pdf, f"Size (W x D x H): {size} mm")
+    lines = [(f"Item {item['item_no']}: {product}", 12, True), (f"Size (W x D x H): {size} mm", 10, False)]
     for label, key in OPTIONS:
         value = item.get(key)
         if value or key in missing_fields(item):
-            line(pdf, f"{label}: {value or '-'}")
+            lines.append((f"{label}: {value or '-'}", 10, False))
     if item.get("notes"):
-        line(pdf, f"Notes: {item['notes']}")
+        lines.append((f"Notes: {item['notes']}", 10, False))
+    return lines
+
+
+def _item_block(pdf, item: dict) -> None:
+    """Draw one item, starting a new page first if it would be split across two."""
+    lines = _item_lines(item)
+    height = sum(wrapped_height(pdf, text, pdf.epw, size, bold) for text, size, bold in lines)
+    if pdf.will_page_break(height + 3):
+        pdf.add_page()
+    pdf.ln(3)
+    for text, size, bold in lines:
+        line(pdf, text, size, bold)
 
 
 def job_card_pdf(order: dict, customer: dict, items: "list[dict]") -> bytes:

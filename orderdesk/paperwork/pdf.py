@@ -51,9 +51,20 @@ def new_pdf(title: str) -> FPDF:
 
 
 def line(pdf: FPDF, text: object, size: int = 10, bold: bool = False) -> None:
-    """One full-width line of text, cleaned first."""
+    """One paragraph of text, cleaned first. It wraps if it is longer than the page is wide."""
     pdf.set_font("Helvetica", "B" if bold else "", size)
-    pdf.cell(0, size * 0.55 + 1.5, safe_text(text), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, line_height(size), safe_text(text), new_x="LMARGIN", new_y="NEXT")
+
+
+def line_height(size: int) -> float:
+    return size * 0.55 + 1.5
+
+
+def wrapped_height(pdf: FPDF, text: object, width: float, size: int = 10, bold: bool = False) -> float:
+    """How tall this text will be once wrapped to `width`, so callers can keep blocks together."""
+    pdf.set_font("Helvetica", "B" if bold else "", size)
+    rows = pdf.multi_cell(width, line_height(size), safe_text(text), dry_run=True, output="LINES")
+    return max(len(rows), 1) * line_height(size)
 
 
 def to_bytes(pdf: FPDF) -> bytes:

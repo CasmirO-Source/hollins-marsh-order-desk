@@ -1,3 +1,5 @@
+import re
+
 from orderdesk.paperwork.job_card import job_card_pdf
 from orderdesk.paperwork.pdf import safe_text
 
@@ -31,3 +33,24 @@ def test_awkward_characters_in_notes_do_not_crash():
 def test_safe_text_swaps_non_latin1_characters():
     assert safe_text("Customer’s door — soft-close \U0001F60A") == "Customer's door - soft-close"
     assert safe_text("£50") == "£50"  # the pound sign is latin-1 and is kept
+
+
+def _pages(pdf: bytes) -> int:
+    return len(re.findall(rb"/Type /Page\b(?!s)", pdf))
+
+
+def test_mirror_cabinet_with_blank_basin_fields_is_ready():
+    cabinet = dict(FULL_ITEM, product="Mirror cabinet", stone_top="", basin="", taps="", waste="")
+    assert b"NOT READY" not in job_card_pdf(ORDER, CUSTOMER, [cabinet])
+
+
+def test_long_note_wraps_and_runs_to_a_second_page():
+    note = " ".join(f"word{n}" for n in range(300)) + " ENDOFNOTE"
+    pdf = job_card_pdf(ORDER, CUSTOMER, [dict(FULL_ITEM, notes=note)])
+    assert b"ENDOFNOTE" in pdf
+    assert _pages(pdf) > 1
+
+
+def test_unbroken_200_character_word_does_not_crash():
+    pdf = job_card_pdf(ORDER, CUSTOMER, [dict(FULL_ITEM, notes="y" * 200 + "TAIL")])
+    assert pdf.startswith(b"%PDF") and b"TAIL" in pdf
