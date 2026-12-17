@@ -9,3 +9,6 @@ credentials/
 evals/results/*.raw.json
 .superpowers/
 data/orderdesk.xlsx
+
+# The hiring team's brief stays private (kept locally, never published)
+docs/brief/
