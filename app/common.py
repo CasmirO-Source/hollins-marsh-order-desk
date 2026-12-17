@@ -238,3 +238,157 @@ def show_flash() -> None:
     if "flash" in st.session_state:
         kind, text = st.session_state.pop("flash")
         st.toast(text, icon=":material/check_circle:" if kind == "success" else ":material/warning:")
+
+
+# --- The Orders page ---------------------------------------------------------------------------
+# Plain functions of the Sheet's rows, kept here so the Orders page stays short.
+# (Imported here rather than at the top: this section was added after the rest.)
+
+from orderdesk.rules.spec import field_states, missing_fields  # noqa: E402
+
+CHANGED_IN_SHEET = "This order changed in the Sheet since you opened it. Reload and try again."
+FIELD_LABELS = {"product": "Product", "width_mm": "Width", "depth_mm": "Depth", "height_mm": "Height",
+                "paint_colour": "Paint colour", "stone_top": "Stone top", "basin": "Basin", "taps": "Taps",
+                "waste": "Waste", "handles": "Handles"}
+CHANNEL_NAMES = {"email": "Email", "whatsapp": "WhatsApp", "instagram": "Instagram", "phone_note": "Phone note"}
+STATE_MARKERS = {"confirmed": "✓", "pending": "⏳", "missing": "✗"}
+
+
+def _squash(text) -> str:
+    """Lower case with every space removed, so a search for 'sw182pt' finds 'SW18 2PT'."""
+    return "".join(str(text or "").lower().split())
+
+
+def find_orders(orders: list[dict], customers: dict[str, dict], search: str, status: str | None) -> list[dict]:
+    """Orders whose number, postcode or customer details contain the search, newest first.
+
+    Looks at the order number, delivery postcode, and the customer's name, postcode,
+    email, phone, WhatsApp and Instagram. Case and spaces are ignored. status None means any.
+    An order number typed twice in the Sheet is listed once (the first row).
+    """
+    wanted = _squash(search)
+    found, seen = [], set()
+    for order in orders:
+        customer = customers.get(order["customer_id"], {})
+        fields = [order["order_id"], order["delivery_postcode"]] + [
+            customer.get(column) for column in ("name", "postcode", "email", "phone", "whatsapp", "instagram")]
+        matches = (status is None or order["status"] == status) and any(wanted in _squash(f) for f in fields)
+        if matches and order["order_id"] not in seen:
+            found.append(order)
+            seen.add(order["order_id"])
+    return sorted(found, key=lambda order: (order["created"], order["order_id"]), reverse=True)
+
+
+def channel_name(channel: str) -> str:
+    """'whatsapp' -> 'WhatsApp'. Anything unexpected is just 'Message'."""
+    return CHANNEL_NAMES.get(channel, "Message")
+
+
+def words_for(fields: list[str]) -> str:
+    """Field names in plain words: ['paint_colour', 'taps'] -> 'paint colour, taps'."""
+    return ", ".join(FIELD_LABELS.get(field, field).lower() for field in fields)
+
+
+def _waiting_for(item: dict, pending: list[dict]) -> list[dict]:
+    """The pending field changes for this item (they are waiting for a person in the Inbox)."""
+    return [row for row in pending if row["type"] == "field_update" and row["item_no"] == item["item_no"]]
+
+
+def item_lines(item: dict, pending: list[dict]) -> list[str]:
+    """One line per field, marked ✓ confirmed, ⏳ waiting for approval or ✗ missing."""
+    waiting = _waiting_for(item, pending)
+    lines = []
+    for field, state in field_states(item, waiting).items():
+        if state == "pending":
+            shown = ", ".join(row["value"] for row in waiting if row["field"] == field) + ", waiting for approval"
+        elif state == "missing":
+            shown = "missing"
+        elif item[field] is None or str(item[field]).strip() == "":
+            shown = "standard" if field == "handles" else "not needed"  # blank, and this product doesn't need it
+        else:
+            shown = f"{item[field]} mm" if field.endswith("_mm") else str(item[field])
+        lines.append(f"{STATE_MARKERS[state]} {FIELD_LABELS[field]}: {shown}")
+    return lines
+
+
+def still_needed(items: list[dict], pending: list[dict]) -> dict[int, list[str]]:
+    """{item number: fields} the customer must still tell us.
+
+    Fields waiting for approval are left out: the customer has already told us
+    those, so a chase must not ask again.
+    """
+    needed = {}
+    for item in items:
+        states = field_states(item, _waiting_for(item, pending))
+        missing = [field for field, state in states.items() if state == "missing"]
+        if missing:
+            needed[item["item_no"]] = missing
+    return needed
+
+
+def missing_words(missing: dict) -> str:
+    """{1: ['paint_colour'], 2: ['width_mm']} -> 'item 1 needs paint colour; item 2 needs width'."""
+    return "; ".join(f"item {item_no} needs {words_for(fields)}" for item_no, fields in missing.items())
+
+
+def why_not_priceable(items: list[dict]) -> str:
+    """Why the rules can't price the order yet, in plain words, or "" when they can try.
+
+    Uses the Sheet as it is: a detail waiting for approval isn't in the Sheet yet.
+    """
+    if not items:
+        return "Add an item first: there is nothing to price."
+    missing = {item["item_no"]: missing_fields(item) for item in items if missing_fields(item)}
+    return f"Can't price yet: {missing_words(missing)}." if missing else ""
+
+
+def latest_draft(drafts: list[dict]) -> dict | None:
+    """The newest Drafts row, whatever its state, or None. Older drafts were replaced by it."""
+    return max(drafts, key=lambda row: (row["created_at"], row["draft_id"]), default=None)
+
+
+def chase_channel(messages: list[dict]) -> str:
+    """Reply on the channel the customer last used (messages oldest first); email if they haven't written."""
+    return (messages[-1]["channel"] if messages else "") or "email"
+
+
+def timeline(messages: list[dict], changes: list[dict]) -> list[tuple[str, str]]:
+    """Messages and approved changes merged, newest first, as (heading, text) pairs.
+
+    The heading holds only times, IDs and names the app wrote; the text holds
+    customer words and is shown with st.text. At the same minute, an approval is
+    listed above the message it came from (it happened after it).
+    """
+    entries = []
+    for message in messages:
+        heading = f"{message['received_at']} · {channel_name(message['channel'])} · {message['message_id']}"
+        sender = message["sender_name"] or message["sender"]
+        first_line = f"{sender} · {message['subject']}" if message["subject"] else sender
+        text = f"{first_line}\n{message['body']}"
+        entries.append((message["received_at"], 0, heading, text))
+    for change in changes:
+        heading = f"{change['approved_at']} · Approved by {change['approved_by']}"
+        field = FIELD_LABELS.get(change["field"], change["field"]).lower()
+        text = f"Item {change['item_no']} {field}: {change['old_value'] or 'blank'} → {change['new_value']}"
+        if change["quote"]:
+            text += f"\nCustomer wrote: \"{change['quote']}\""
+        entries.append((change["approved_at"], 1, heading, text))
+    entries.sort(key=lambda entry: (entry[0], entry[1]), reverse=True)  # by time, then approvals first
+    return [(heading, text) for _time, _order, heading, text in entries]
+
+
+def problem(where: str, text: str) -> None:
+    """Keep a problem to show next to the button that caused it.
+
+    A button's on_click callback runs before the page is drawn, so it can't put
+    a warning in the right place itself: it leaves it here, and the panel that
+    holds the button shows it with show_problem(where).
+    """
+    st.session_state[f"problem_{where}"] = text
+
+
+def show_problem(where: str) -> None:
+    """Show, once, the problem a callback left for this panel."""
+    text = st.session_state.pop(f"problem_{where}", None)
+    if text:
+        st.warning(text)
