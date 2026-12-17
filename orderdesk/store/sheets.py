@@ -12,7 +12,8 @@ import gspread
 
 from orderdesk.config import Settings
 from orderdesk.schema import TABS, coerce_row
-from orderdesk.store.base import RowNotFound, Store, check_columns, check_expected, row_matches_key
+from orderdesk.store.base import (RowNotFound, Store, check_columns, check_expected, next_id_from_values,
+                                  row_matches_key)
 
 CACHE_SECONDS = 30
 WRITE_MODE = "RAW"  # store exactly what we send: customer text starting with "=" must never become a formula
@@ -96,7 +97,7 @@ class SheetsStore(Store):
         """(sheet row number, raw row dict) for every non-blank row under the header."""
         if not values:
             return []
-        header = values[0]
+        header = [str(name).strip() for name in values[0]]  # " status " typed by hand is still "status"
         found = []
         for number, cells in enumerate(values[1:], start=2):  # row 1 is the header
             if not _is_blank(cells):
@@ -106,6 +107,15 @@ class SheetsStore(Store):
     def read(self, tab: str) -> list[dict]:
         check_columns(tab, [])
         return [coerce_row(tab, raw) for _, raw in self._data_rows(self._cached(tab))]
+
+    def next_id(self, tab: str, column: str, prefix: str, width: int) -> str:
+        """The next free ID, from a fresh read of the tab.
+
+        Why not the 30-second cache: a colleague may have added a row in that
+        time, and a cached read would hand out an ID that is already taken.
+        """
+        rows = [coerce_row(tab, raw) for _, raw in self._data_rows(self._fetch(tab))]
+        return next_id_from_values([row[column] for row in rows], prefix, width)
 
     # --- writing -------------------------------------------------------------
 

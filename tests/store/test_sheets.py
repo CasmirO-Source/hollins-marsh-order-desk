@@ -194,3 +194,21 @@ def test_connect_retries_when_google_says_slow_down(monkeypatch):
     store = SheetsStore.connect(Settings(store="sheets", sheet_id="abc", service_account_file="sa.json"))
     assert isinstance(store, SheetsStore)
     assert seen == {"filename": "sa.json", "http_client": sheets.gspread.BackOffHTTPClient, "key": "abc"}
+
+
+def test_header_names_typed_with_spaces_still_match(store, spreadsheet):
+    store.ensure_tabs()
+    store.append("Orders", [{"order_id": "HM-1001", "status": "Enquiry"}])
+    header = spreadsheet.sheet("Orders").values[0]
+    header[header.index("status")] = " status "  # a stray space typed into the header cell
+    store.refresh()
+    assert store.read("Orders")[0]["status"] == "Enquiry"
+
+
+def test_next_id_reads_the_sheet_fresh_not_from_the_cache(store, spreadsheet):
+    """Two people may add rows within 30 seconds: a cached read would hand out an ID that is already taken."""
+    store.ensure_tabs()
+    store.append("Orders", [{"order_id": "HM-1001"}])
+    store.read("Orders")  # now cached
+    spreadsheet.sheet("Orders").values.append(["HM-1002"])  # a colleague's row, added a moment ago
+    assert store.next_id("Orders", "order_id", "HM-", 4) == "HM-1003"
