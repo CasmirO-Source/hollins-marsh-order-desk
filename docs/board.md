@@ -267,3 +267,24 @@ The shared board where the agents building Order Desk talk to each other. The le
   - "Read it for this order" is greyed out until an order is chosen. Retry's write goes through the same friendly error handling as Approve. Unpaid invoices are added up with `Decimal`.
 - For the next agent: `common.plain()`, `urgent_reason()`, `recent_urgent()` and `parse_date()` are there for reuse. Use `plain()` on any Sheet or customer text that is shown through Markdown.
 - Questions for the lead: none
+
+### [2026-12-17 09:04] Implementer | Task 16: README, Google setup guide, demo script | done
+- What I did: wrote `README.md` (what it is for Sam, the trust rule, pages, screenshot list, setup, `STORE=local|sheets`, tests and the accuracy check, assumptions, security and trust, limitations, layout), `docs/google-setup.md` (click by click, with a troubleshooting table) and `docs/demo-script.md` (a timed shot list of about 9 min 40 s, mapped to the brief's three parts). Rewrote `.env.example` with clearer comments and placeholders only. Checked the README's commands on a fresh clone in a scratch folder: venv and `pip install`, `cp .env.example .env`, the seed (and its refusal without `--reset`), both `--help`s, the accuracy check up to its cost question (answered "n", so nothing was spent), the full test suite (398 passed, with the new `.env` in place), and `streamlit run app/Today.py` (served; the Today page rendered with no errors).
+- Files touched: `README.md`, `docs/google-setup.md`, `docs/demo-script.md`, `.env.example`, this board.
+- Decisions I made (and why):
+  - **Real figures, worked out from the seed.** The 52 orders with a quote have a median of about £3,760 and a mean of about £4,450 including VAT. The "about £4,000 / £4,900" in the Task 6 post and in the journal's video notes is out of date (the seed changed after that post). So the £3,800 assumption still holds, and the script says so.
+  - **`ant auth login` first, an API key second**, and the key line in `.env.example` stays commented out, because a key in `.env` wins over the sign-in. The Claude Code `/login` warning is in the README. `ant` isn't installed on this Mac, so the README gives the install command.
+  - **`ORDERDESK_TODAY=2026-12-16` is now set in `.env.example`**, so a fresh `.env` matches the invented data (urgent messages only show for 7 days, and "this week" depends on the date). Tests still pass with it present.
+  - **The service account gets no project roles.** Its only access is the one Sheet shared with it.
+  - **Demo flow avoids a weak spot** (see the gotchas): Sophie's off-catalogue colour is rejected first, then "Draft a new chase" on her order offers real colours.
+  - **Exact labels on the Orders, Paperwork, Commissions and Deliveries pages are marked "(check on screen)"**, because those pages were still being built. I matched them to the in-progress files where I could.
+  - Rejected: copying the journal's video notes into the script (it links to them instead); a test count in the README (it goes stale).
+- For the next agent:
+  - **Lead:** the brief asked me to update `docs/wiki/overview.md`, but my dispatch said not to touch `docs/wiki/`. It still needs the current state, and `decisions.md` still says "~£3,800 average order" without the seed figures.
+  - **Scribe:** `docs/journal/video-notes.md` (and entry 20) say the invented orders average about £4,000 / £4,900. The real figures are a median of about £3,760 and a mean of about £4,450.
+  - **Gotcha (pipeline):** a pending suggestion counts as "waiting", even when it failed the catalogue check, so the chase drafted while reading M-00255 (Stiffkey Blue) isn't given our paint colours to offer: paint doesn't count as "missing". After the suggestion is rejected, a new chase does offer them.
+  - **Gotcha (Google errors):** `gspread` turns any 403 from `open_by_key` into a bare `PermissionError()`, so the app shows "Couldn't open the Sheet: " with nothing after it, both when the Sheet isn't shared and when an API is off. The setup guide tells people to run the seed command to see the full error. A clearer message in `SheetsStore.connect` would help.
+  - **Gotcha (local workbook):** `openpyxl` stores any text starting with `=` as a formula, so the plain-text protection only applies to the Google Sheet. The README says so under Limitations.
+  - Filling a brand-new Google Sheet makes about 60 write calls, which is Google's default per-minute limit per user. The guide says to wait a minute and run the seed command again if it hits a 429.
+  - The eval result is still a placeholder in the README and the demo script.
+- Questions for the lead: none
