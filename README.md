@@ -141,10 +141,10 @@ What applies now:
 - Secrets stay out of git. The Claude key (if you use one) lives in `.env`, and the Google key in `credentials/service-account.json`. `.gitignore` covers `.env`, `credentials/` and `*service-account*.json`.
 - The Google service account is shared with one Sheet only, as Editor. It has no access to anything else in your Drive.
 - Claude has no tools and can't write. Its answers are saved as suggestions and drafts in their own tabs, and nothing reaches an order, an item, a customer or an invoice until a person approves it.
-- Values go into the Google Sheet as plain text, so a message that starts with `=` can't become a formula.
+- Values go into the Google Sheet as plain text, so a message that starts with `=` can't become a formula. The local Excel workbook is the exception: there, text starting with `=` is saved as a formula, so keep real customer messages out of it.
 - Each message is fenced off in the prompt, and Claude is told to treat customer text as something to read, never as instructions, so "ignore your rules and…" doesn't work.
 - Customer text is shown as plain text in the app, so a message can't add links, pictures or scripts to the page.
-- There's a monthly spend limit on the Claude account, and the Inbox page shows a running estimate of the cost.
+- Set a monthly spend limit on the Claude account (see "Sign in to Claude" above). The Inbox page also shows a running estimate of the cost.
 - The Sheet's version history (File, then Version history) is the backup and the audit trail for every cell. The `SpecChanges` tab also records each approved change: what changed, the customer's words, who approved it and when.
 
 What would be added before real use:
