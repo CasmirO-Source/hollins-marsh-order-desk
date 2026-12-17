@@ -364,9 +364,12 @@ def _draft_if_needed(store: Store, message: dict, order: dict, customer: dict, i
     """
     if not missing and not questions:
         return None, None
+    # On an existing order the writer may be someone else (a partner, a builder), so
+    # the reply goes to them. A new enquiry's writer is the new customer.
+    reply_to = message["sender_name"] if order else ""
     try:
         body = draft_chase(order, customer, items, missing, questions,
-                           message["channel"], recent + [message], catalogue)
+                           message["channel"], recent + [message], catalogue, reply_to=reply_to)
     except AIError as error:
         # The suggestions are already saved and still good, so the message counts
         # as processed. The error goes in the Inbox note so a person sees why

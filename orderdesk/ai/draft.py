@@ -14,8 +14,14 @@ SHORT_MESSAGE_WORDS = 80
 
 
 def draft_chase(order: dict, customer: dict, items: list[dict], missing: dict[int, list[str]],
-                questions: list[str], channel: str, recent: list[dict], catalogue: Catalogue) -> str:
-    """Return the draft text. Raises AIError if Claude sends back nothing."""
+                questions: list[str], channel: str, recent: list[dict], catalogue: Catalogue,
+                reply_to: str = "") -> str:
+    """Return the draft text. Raises AIError if Claude sends back nothing.
+
+    `reply_to` is the name of whoever wrote the latest message. A partner or
+    builder sometimes writes about the customer's order, and the reply should
+    answer them, not greet the customer.
+    """
     parts = [
         f"Write a message to {escape_text(customer.get('name', ''))} on {escape_text(channel)}.",
         _channel_instructions(channel),
@@ -29,12 +35,19 @@ def draft_chase(order: dict, customer: dict, items: list[dict], missing: dict[in
         parts.append("Questions the customer asked:\n" + "\n".join(f"- {escape_text(q)}" for q in questions))
     if recent:
         parts.append("Recent messages:\n" + render_messages(recent))
+    if reply_to.strip() and not _same_name(reply_to, customer.get("name", "")):
+        parts.append(f"The latest message is from {escape_text(reply_to)}, not the customer: reply to them.")
 
     result = call_structured(DRAFT_SYSTEM, "\n\n".join(parts), DraftResult, effort="low")
     body = result.body.strip()
     if not body:
         raise AIError("Claude returned an empty draft")
     return body
+
+
+def _same_name(first: str, second: str) -> bool:
+    """Names compared ignoring case and extra spaces: " jo  FLETCHER" is "Jo Fletcher"."""
+    return " ".join(str(first or "").lower().split()) == " ".join(str(second or "").lower().split())
 
 
 def _channel_instructions(channel: str) -> str:

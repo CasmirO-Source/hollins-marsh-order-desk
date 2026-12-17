@@ -302,6 +302,13 @@ def test_off_catalogue_new_item_detail_is_still_chased(store):
     assert "- Item 2: width_mm, depth_mm, height_mm, paint_colour\n" in fake.calls[1]["messages"][0]["content"]
 
 
+def test_draft_replies_to_the_person_who_wrote(store):
+    store.update("Inbox", {"message_id": "M-00001"}, {"sender_name": "Rob Fletcher"})  # Jo's partner, from her email
+    fake = claude_answers(extracted([finding("paint_colour", "Hague Blue", "Hague Blue please")]), draft())
+    process_message(store, "M-00001")
+    assert "The latest message is from Rob Fletcher, not the customer: reply to them." in fake.calls[1]["messages"][0]["content"]
+
+
 def test_no_draft_when_nothing_missing_and_no_questions(store):
     store.update("OrderItems", {"order_id": "HM-1001", "item_no": 1}, {"width_mm": 600, "paint_colour": "Hague Blue"})
     fake = claude_answers(extracted([]))

@@ -69,3 +69,20 @@ def test_only_the_customer_name_is_sent():
     _, prompt = draft()
     assert "Jo Fletcher" in prompt
     assert "jo@example.com" not in prompt and "07700900123" not in prompt
+
+
+def test_a_reply_goes_to_whoever_wrote_the_latest_message():
+    """Rob writes about Jo's order: the draft must answer Rob, not open with "Hi Jo"."""
+    fake = FakeClient(make_response(DraftResult(body="Hi Rob")))
+    set_client(fake)
+    draft_chase(ORDER, CUSTOMER, ITEMS, MISSING, [], "whatsapp", [], CATALOGUE, reply_to="Rob <Fletcher>")
+    prompt = fake.calls[0]["messages"][0]["content"]
+    assert "The latest message is from Rob &lt;Fletcher&gt;, not the customer: reply to them." in prompt
+
+
+@pytest.mark.parametrize("reply_to", ["", "Jo Fletcher", " jo fletcher "])
+def test_no_reply_to_line_when_the_customer_wrote_it(reply_to):
+    fake = FakeClient(make_response(DraftResult(body="Hi Jo")))
+    set_client(fake)
+    draft_chase(ORDER, CUSTOMER, ITEMS, MISSING, [], "whatsapp", [], CATALOGUE, reply_to=reply_to)
+    assert "not the customer" not in fake.calls[0]["messages"][0]["content"]
