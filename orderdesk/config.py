@@ -37,7 +37,10 @@ def today() -> date:
 
     Why: the demo and the tests need a fixed date so "overdue" and delivery
     weeks come out the same every time.
+    Pages call this before anything else has read .env, so load it here too.
+    load_dotenv() never overrides a variable that is already set.
     """
+    load_dotenv()
     override = os.getenv("ORDERDESK_TODAY", "").strip()
     if override:
         return date.fromisoformat(override)
