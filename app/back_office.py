@@ -9,7 +9,7 @@ import io
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
-from common import money
+from common import money, plain
 from orderdesk.delivery.planner import DAYS
 from orderdesk.paperwork.invoice import InvoiceChanged
 from orderdesk.rules.commissions import Statement
@@ -17,6 +17,7 @@ from orderdesk.rules.pricing import IncompleteSpec, NeedsBespokePrice, QuoteMism
 from orderdesk.store.base import RowNotFound, StaleWrite
 
 RECENT_INVOICES = 20       # the paid ticks cover the newest invoices; older ones are already settled
+INVOICE_STATUSES = {"Delivered", "Invoiced", "Paid"}  # the spec's order: delivered, then invoiced, then paid
 FIRST_MONTH = "2026-10"    # the first month the business ran commissions through Order Desk
 DEFAULT_WEEK = "2027-W01"  # the demo week: the first week with orders ready for delivery
 WEEKS_AHEAD = 8            # how many weeks the Deliveries page lets you choose from
@@ -24,10 +25,28 @@ WEEKS_AHEAD = 8            # how many weeks the Deliveries page lets you choose 
 
 # --- Paperwork --------------------------------------------------------------------------------
 
+def can_invoice(order: dict, invoiced_orders: set[str]) -> bool:
+    """True once the order is delivered (or later), or if it already has an invoice to draw again.
+
+    Why: making an invoice sets the order to "Invoiced". On an order still in the
+    workshop or waiting for its van, that would quietly take it off the delivery plan.
+    """
+    return order["status"] in INVOICE_STATUSES or order["order_id"] in invoiced_orders
+
+
+def item_sort_key(item: dict) -> tuple:
+    """Sort items by number. A blank (or hand-typed) item number goes last instead of crashing the sort."""
+    number = item["item_no"]
+    if isinstance(number, (int, float)):
+        return (0, number)
+    return (1, 0)
+
+
 def explain(error: Exception, subject: str) -> str:
     """A short, calm sentence for each problem the paperwork rules can raise. Never a traceback.
 
     `subject` is what the problem is about: an order ("HM-1015") or an invoice ("INV-2026-0009").
+    The result goes to st.error / st.warning, which apply Markdown, so Sheet text in it goes through plain().
     """
     if isinstance(error, QuoteMismatch):
         gap = abs(error.sheet_total - error.calculated_total)
@@ -50,11 +69,11 @@ def explain(error: Exception, subject: str) -> str:
         return f"{subject} is no longer in the Sheet. Press 'Refresh from the Sheet' and try again."
     if isinstance(error, StaleWrite):
         return (f"{subject} was not saved: someone changed '{error.field}' in the Sheet meanwhile "
-                f"(it now says '{error.actual}'), and their change wins. Check it, then try again.")
+                f"(it now says '{plain(error.actual)}'), and their change wins. Check it, then try again.")
     if isinstance(error, InvalidOperation):
         return (f"{subject} can't be invoiced: one of its money cells in the Sheet (quote total, deposit or an "
                 "adjustment) isn't a plain number. Please correct it in the Sheet.")
-    return f"{subject} can't be invoiced: {error}. Please correct it in the Sheet."  # e.g. a misspelt product
+    return f"{subject} can't be invoiced: {plain(error)}. Please correct it in the Sheet."  # e.g. a misspelt product
 
 
 def recent_invoices(invoices: list[dict], count: int = RECENT_INVOICES) -> list[dict]:

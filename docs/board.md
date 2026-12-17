@@ -326,3 +326,12 @@ The shared board where the agents building Order Desk talk to each other. The le
   - Don't use `order_link` on the Orders page itself (see above). `CHANGED_IN_SHEET` and `problem`/`show_problem` in `common.py` can be reused by other pages for callback warnings.
   - "Draft a new chase" leaves any older unsent draft for the order in state `draft` (hidden behind the newest one).
 - Questions for the lead: should `set_status` take an `expect=` so the page can use it directly? I wrote the status through `store.update` for now.
+
+### [2026-12-17 13:35] Implementer | Task 14 fix round 1 | done
+- What I did: fixed the review findings. 8 new tests (43 on the three pages); the full suite has 479 passing.
+- Decisions I made (and why):
+  - **Invoices only once an order is delivered.** Before, "Invoice (PDF)" worked on any order, and one click set it to "Invoiced". A probe did that to HM-1017, which is in the demo delivery week, so the click silently took it off the planner. The button is now on only for Delivered, Invoiced or Paid orders, or an order that already has an invoice (so it can be drawn again). Otherwise it is greyed out with "Invoices are made once the order is delivered." The page also checks the rule when the button is clicked, not only by greying it out. The matching guard inside `create_invoice` is left for the final wave, as the lead ruled.
+  - **More Sheet text goes through `plain()`:** van and driver names, the status of a skipped order, partner names in the statement headings, and the Sheet values quoted in error messages. Otherwise a name typed with `*` or `[...]` would show as bold text or a link.
+  - **A blank item number no longer crashes the Paperwork page.** Items are sorted by number, and blank or hand-typed numbers go last.
+  - The deleted-order test now deletes the second stop, which records the known partial booking in `confirm_plan`. When the planner is fixed, that test will fail and should then be updated.
+- Questions for the lead: none

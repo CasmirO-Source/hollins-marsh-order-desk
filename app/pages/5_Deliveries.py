@@ -7,7 +7,7 @@ works on it. Nothing reaches the Sheet until "Confirm plan" is clicked.
 import streamlit as st
 
 from back_office import DEFAULT_WEEK, day_date, load_percent, upcoming_weeks
-from common import catalogue, flash, order_link, page_setup, show_flash, store
+from common import catalogue, flash, order_link, page_setup, plain, show_flash, store
 from orderdesk.config import today
 from orderdesk.delivery.planner import DAYS, READY, Plan, VanDay, confirm_plan, move_order, plan_week
 from orderdesk.store.base import RowNotFound
@@ -81,14 +81,15 @@ def show_confirmed(week: str) -> None:
     st.success(f"Plan for {week} confirmed: {confirmed['booked']} deliveries written to the Deliveries tab.")
     for order_id, status in confirmed["skipped"]:
         st.warning(f"{order_id} was skipped: its status changed in the Sheet after the plan was made "
-                   f"(it is now '{status}', not '{READY}'), so it was not booked.")
+                   f"(it is now '{plain(status)}', not '{READY}'), so it was not booked.")
 
 
 def van_card(van_day: VanDay, van_names: dict[str, str], driver_names: dict[str, str]) -> None:
     """One van on one day: driver, how full it is, warnings, and its stops in driving order."""
     with st.container(border=True):
-        st.markdown(f"**{van_day.van_id}** · {van_names.get(van_day.van_id, '')}")
-        st.caption(f"Driver: {driver_names.get(van_day.driver_id, van_day.driver_id or 'none')}")
+        # Van and driver names are typed in the Sheet, so plain() stops Markdown acting on them.
+        st.markdown(f"**{plain(van_day.van_id)}** · {plain(van_names.get(van_day.van_id))}")
+        st.caption(f"Driver: {plain(driver_names.get(van_day.driver_id, van_day.driver_id or 'none'))}")
         volume = load_percent(van_day.volume_used, van_day.capacity_m3)
         weight = load_percent(van_day.weight_used, van_day.payload_kg)
         # The bar stops at 100%; the text and the warnings say by how much a van is over.

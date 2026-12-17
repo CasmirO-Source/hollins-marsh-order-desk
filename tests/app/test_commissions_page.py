@@ -96,6 +96,16 @@ def test_a_hand_typed_rate_gives_a_warning_not_a_crash(make_store, open_page):
     assert app.metric[0].value == "£218.28"  # the other partner still adds up
 
 
+def test_a_partner_name_is_shown_as_typed_not_as_markdown(make_store, open_page):
+    store = make_store(Partners=[{**PARTNER, "name": "**Greywell** [Homes](http://x)"}], Orders=ORDERS,
+                       Invoices=INVOICES)
+
+    app = open_commissions(store, open_page)
+
+    assert not app.exception
+    assert app.expander[0].label.startswith("\\*\\*Greywell\\*\\* \\[Homes\\]")
+
+
 def test_page_with_an_empty_sheet_shows_an_empty_state(empty_store, open_page):
     app = open_commissions(empty_store, open_page)
 

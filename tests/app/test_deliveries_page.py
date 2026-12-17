@@ -102,15 +102,16 @@ def test_confirm_writes_deliveries_rows_and_books_the_orders(seeded_store, open_
 
 def test_an_order_changed_in_the_sheet_is_skipped_and_named(seeded_store, open_page):
     app = plan_this_week(open_deliveries(seeded_store, open_page))
-    seeded_store.update("Orders", {"order_id": "HM-1042"}, {"status": "In production"})  # someone types in the Sheet
+    seeded_store.update("Orders", {"order_id": "HM-1042"}, {"status": "On hold (call first)"})  # typed in the Sheet
 
     confirm(app)
 
     assert not app.exception
-    assert any(warning.value.startswith("HM-1042 was skipped") for warning in app.warning)
+    skipped = next(warning.value for warning in app.warning if warning.value.startswith("HM-1042 was skipped"))
+    assert "it is now 'On hold \\(call first\\)'" in skipped  # the typed status, shown plainly
     assert "HM-1042" not in [row["order_id"] for row in week_rows(seeded_store)]
     assert len(week_rows(seeded_store)) == DEMO_WEEK_ORDERS - 1
-    assert status_of(seeded_store, "HM-1042") == "In production"
+    assert status_of(seeded_store, "HM-1042") == "On hold (call first)"
 
 
 def test_confirm_is_switched_off_once_the_week_has_deliveries(seeded_store, open_page):
@@ -148,12 +149,31 @@ def test_moving_to_a_van_with_no_driver_that_day_says_why(seeded_store, open_pag
 
 def test_an_order_deleted_from_the_sheet_gives_a_plain_message(seeded_store, open_page):
     app = plan_this_week(open_deliveries(seeded_store, open_page))
-    seeded_store.replace_all("Orders", [row for row in seeded_store.read("Orders") if row["order_id"] != "HM-1042"])
+    # HM-1046 is Monday V1's second stop, so HM-1042 (the first) is booked before the gap is found.
+    seeded_store.replace_all("Orders", [row for row in seeded_store.read("Orders") if row["order_id"] != "HM-1046"])
 
     confirm(app)
 
     assert not app.exception
     assert "no longer in the Sheet" in app.error[0].value
+    # Known gap in confirm_plan (Task 11), recorded so a fix shows up here: the orders before the
+    # missing one are already booked, and no Deliveries rows are written. Once confirm_plan checks every
+    # order before writing, HM-1042 should still be "Ready for delivery": update this test then.
+    assert status_of(seeded_store, "HM-1042") == "Delivery booked"
+    assert week_rows(seeded_store) == []
+
+
+def test_van_and_driver_names_are_shown_as_typed_not_as_markdown(seeded_store, open_page):
+    seeded_store.replace_all("Vans", [{**van, "name": "Luton [big](http://x)"} if van["van_id"] == "V3" else van
+                                      for van in seeded_store.read("Vans")])
+    seeded_store.replace_all("Drivers", [{**driver, "name": "**Dean**"} if driver["driver_id"] == "DR1" else driver
+                                         for driver in seeded_store.read("Drivers")])
+
+    app = plan_this_week(open_deliveries(seeded_store, open_page))
+
+    text = all_text(app)
+    assert "**V3** · Luton \\[big\\]\\(http\\:" in text
+    assert "Driver: \\*\\*Dean\\*\\*" in text
 
 
 def test_page_with_an_empty_sheet_plans_nothing_without_crashing(empty_store, open_page):

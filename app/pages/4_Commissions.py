@@ -10,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 import streamlit as st
 
 from back_office import month_label, months_up_to, net_paid, rate_text, statement_csv
-from common import money, page_setup, store
+from common import money, page_setup, plain, store
 from orderdesk.config import today
 from orderdesk.rules.commissions import Statement, commission_statement
 
@@ -35,7 +35,7 @@ def statement_lines(statement: Statement) -> list[dict]:
 
 def show_statement(partner: dict, statement: Statement) -> None:
     """A partner's invoices for the month, and their statement to download."""
-    with st.expander(f"{partner['name']}: {money(statement.total)}"):
+    with st.expander(f"{plain(partner['name'])}: {money(statement.total)}"):  # labels apply Markdown
         if statement.lines:
             st.dataframe(statement_lines(statement), hide_index=True)
         else:

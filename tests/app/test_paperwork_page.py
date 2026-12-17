@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation
 
 import pytest
 
-from back_office import explain, paid_key, recent_invoices
+from back_office import can_invoice, explain, item_sort_key, paid_key, recent_invoices
 from orderdesk.paperwork.invoice import InvoiceChanged
 from orderdesk.rules.pricing import IncompleteSpec, NeedsBespokePrice, QuoteMismatch
 from orderdesk.store import LocalStore, RowNotFound, StaleWrite
@@ -76,6 +76,29 @@ def test_other_problems_are_explained_in_plain_words():
     assert "isn't a plain number" in explain(InvalidOperation(), "HM-1001")
 
 
+def test_sheet_text_inside_a_message_is_escaped_so_markdown_leaves_it_alone():
+    typo = explain(ValueError("Item 1: product '**Vanity** [unit](http://x)' is not in the catalogue"), "HM-1001")
+    assert "**Vanity**" not in typo and "\\*\\*Vanity\\*\\*" in typo
+
+    stale = explain(StaleWrite("paid", "no", "*yes*"), "INV-2026-0009")
+    assert "\\*yes\\*" in stale
+
+
+def test_an_invoice_needs_a_delivered_order_or_an_existing_invoice():
+    assert can_invoice({"order_id": "HM-1034", "status": "Delivered"}, set())
+    assert can_invoice({"order_id": "HM-1019", "status": "Invoiced"}, set())
+    assert can_invoice({"order_id": "HM-1006", "status": "Paid"}, set())
+    assert not can_invoice({"order_id": "HM-1017", "status": "Ready for delivery"}, set())
+    assert not can_invoice({"order_id": "HM-1001", "status": "Spec in progress"}, set())
+    assert can_invoice({"order_id": "HM-1017", "status": "Ready for delivery"}, {"HM-1017"})  # redraw only
+
+
+def test_items_with_a_blank_number_sort_last_instead_of_crashing():
+    items = [{"item_no": None}, {"item_no": 2}, {"item_no": 1}, {"item_no": "2a"}]
+
+    assert [item["item_no"] for item in sorted(items, key=item_sort_key)] == [1, 2, None, "2a"]
+
+
 def test_recent_invoices_are_newest_first_and_capped():
     rows = [{"invoice_no": f"INV-2026-{n:04d}", "issued": f"2026-11-{n:02d}"} for n in range(1, 26)]
 
@@ -122,7 +145,7 @@ def test_invoice_is_refused_when_the_sheet_total_disagrees(seeded_store, open_pa
 def test_incomplete_order_is_refused_with_the_missing_details(make_store, open_page):
     store = make_store(
         Customers=[{"customer_id": "C-0001", "name": "Jo Fletcher"}],
-        Orders=[{"order_id": "HM-1001", "customer_id": "C-0001", "status": "Spec in progress"}],
+        Orders=[{"order_id": "HM-1001", "customer_id": "C-0001", "status": "Delivered"}],  # a hand-edited Sheet
         OrderItems=[{"order_id": "HM-1001", "item_no": 1, "product": "Vanity unit", "width_mm": 600, "depth_mm": 450,
                      "height_mm": 850, "paint_colour": "", "stone_top": "Carrara", "basin": "Oval", "taps": "Mono",
                      "waste": "Click"}],
@@ -133,6 +156,25 @@ def test_incomplete_order_is_refused_with_the_missing_details(make_store, open_p
     assert not app.exception
     assert "item 1: paint colour" in app.error[0].value
     assert store.read("Invoices") == []
+
+
+def test_invoice_button_is_on_for_a_delivered_order(seeded_store, open_page):
+    app = choose(open_paperwork(seeded_store, open_page), "HM-1034")  # Delivered, not yet invoiced
+
+    assert not app.button(key="make_invoice").disabled
+    assert "Invoices are made once the order is delivered." not in [caption.value for caption in app.caption]
+
+
+def test_invoice_button_is_off_until_the_order_is_delivered(seeded_store, open_page):
+    before = (seeded_store.read("Invoices"), seeded_store.read("Orders"))
+    app = choose(open_paperwork(seeded_store, open_page), "HM-1017")  # Ready for delivery, in the demo week
+
+    assert app.button(key="make_invoice").disabled
+    assert "Invoices are made once the order is delivered." in [caption.value for caption in app.caption]
+    app.run()  # the button can't be clicked (AppTest refuses, as a browser does); a rerun writes nothing either
+    assert not app.exception
+    assert (seeded_store.read("Invoices"), seeded_store.read("Orders")) == before
+    assert status_of(seeded_store, "HM-1017") == "Ready for delivery"
 
 
 def test_invoice_is_created_on_click_and_offered_for_download(seeded_store, open_page):
@@ -207,6 +249,20 @@ def test_a_paid_tick_never_overwrites_a_change_made_in_the_sheet_meanwhile(seede
     assert not app.exception
     assert "INV-2026-0009" in app.warning[0].value
     assert invoice(store, "INV-2026-0009")["paid_date"] == "2026-12-15"  # the colleague's edit wins
+
+
+def test_an_item_with_a_blank_number_still_gets_a_job_card(make_store, open_page):
+    store = make_store(
+        Customers=[{"customer_id": "C-0001", "name": "Jo Fletcher"}],
+        Orders=[{"order_id": "HM-1001", "customer_id": "C-0001", "status": "Spec in progress"}],
+        OrderItems=[{"order_id": "HM-1001", "item_no": "", "product": "Wall unit"},
+                    {"order_id": "HM-1001", "item_no": 1, "product": "Vanity unit"}],
+    )
+
+    app = choose(open_paperwork(store, open_page), "HM-1001")
+
+    assert not app.exception
+    assert "Job card (PDF)" in download_labels(app)
 
 
 def test_page_with_an_empty_sheet_shows_empty_states(empty_store, open_page):

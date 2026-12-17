@@ -10,7 +10,7 @@ from decimal import InvalidOperation
 
 import streamlit as st
 
-from back_office import explain, paid_key, recent_invoices
+from back_office import can_invoice, explain, item_sort_key, paid_key, recent_invoices
 from common import flash, money, order_link, page_setup, show_flash, status_badge, store
 from orderdesk.config import today
 from orderdesk.paperwork.invoice import InvoiceChanged, create_invoice
@@ -35,14 +35,13 @@ def pick_order(orders: list[dict], names: dict[str, str]) -> str | None:
                         placeholder="Choose an order", key="paperwork_order")
 
 
-def make_invoice(order_id: str) -> None:
+def make_invoice(order_id: str, existed: bool) -> None:
     """Create the invoice (or draw an existing one again). The only place this page writes an invoice.
 
     create_invoice checks the Sheet's quote total against the rules before writing
     anything, so a refusal leaves the Sheet exactly as it was.
     """
     st.session_state.pop("paperwork_invoice", None)  # never offer an older PDF after a refusal
-    existed = any(row["order_id"] == order_id for row in store().read("Invoices"))
     try:
         result = create_invoice(store(), order_id)
     except INVOICE_PROBLEMS as error:
@@ -56,7 +55,7 @@ def make_invoice(order_id: str) -> None:
                    f"Total {money(result.quote.total)}, balance due {money(result.balance_due)}.")
 
 
-def show_paperwork(order: dict, customer: dict, items: list[dict]) -> None:
+def show_paperwork(order: dict, customer: dict, items: list[dict], invoiced_orders: set[str]) -> None:
     order_id = order["order_id"]
     quoted = order["quote_total_inc_vat"]
     st.markdown(f"{status_badge(order['status'])} · Quote total in the Sheet: "
@@ -67,9 +66,14 @@ def show_paperwork(order: dict, customer: dict, items: list[dict]) -> None:
     job_card.download_button("Job card (PDF)", data=job_card_pdf(order, customer, items),
                              file_name=f"job-card-{order_id}.pdf", mime="application/pdf", on_click="ignore",
                              icon=":material/construction:")
-    if invoice.button("Invoice (PDF)", key="make_invoice", type="primary", icon=":material/receipt_long:",
-                      help="The first time, this saves the invoice to the Sheet. After that it draws it again."):
-        make_invoice(order_id)
+    allowed = can_invoice(order, invoiced_orders)
+    clicked = invoice.button("Invoice (PDF)", key="make_invoice", type="primary", icon=":material/receipt_long:",
+                             disabled=not allowed,
+                             help="The first time, this saves the invoice to the Sheet. After that it draws it again.")
+    if not allowed:
+        invoice.caption("Invoices are made once the order is delivered.")
+    elif clicked:  # the rule is checked here as well as by greying the button out
+        make_invoice(order_id, existed=order_id in invoiced_orders)
 
     ready = st.session_state.get("paperwork_invoice")
     if ready and ready["order_id"] == order_id:
@@ -144,9 +148,9 @@ else:
         st.caption("Choose an order to make its job card or invoice.")
     else:
         order = next(row for row in orders if row["order_id"] == chosen)
-        items = sorted((row for row in sheet.read("OrderItems") if row["order_id"] == chosen),
-                       key=lambda row: row["item_no"])
-        show_paperwork(order, customers.get(order["customer_id"], {}), items)
+        items = sorted((row for row in sheet.read("OrderItems") if row["order_id"] == chosen), key=item_sort_key)
+        invoiced_orders = {row["order_id"] for row in sheet.read("Invoices")}
+        show_paperwork(order, customers.get(order["customer_id"], {}), items, invoiced_orders)
 
 st.divider()
 st.subheader("Recent invoices")
