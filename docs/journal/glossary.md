@@ -12,6 +12,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Brainstorming skill (superpowers:brainstorming):** a Claude Code skill that turns a rough idea into a design by asking questions one at a time and comparing approaches.
 - **Build plan:** the list of small, numbered build tasks written from the design, each with its files, names and tests.
 - **Cache:** a short-term saved copy of data so it doesn't have to be fetched again straight away. The app keeps Sheet data for about 30 seconds.
+- **Callback (on_click):** a small function a button runs when clicked. On the Orders page it remembers what was on screen when the button was drawn, so the save can check the Sheet hasn't changed since.
 - **Catalogue check:** a fixed-rule check that a value the AI found (a paint colour, a basin) is something the company actually sells.
 - **Citation:** in "Ask about this order", the IDs of the messages an answer relied on, so a person can check the source.
 - **Claude API skill (claude-api):** a Claude Code skill with up-to-date facts on Claude models and the Anthropic SDK, used to avoid guessing model names or methods.
@@ -71,6 +72,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Pydantic:** a Python library for describing the exact shape of data; used to define what fields the AI must return.
 - **pytest:** the Python tool that finds and runs the project's tests and reports which pass or fail.
 - **Python:** the programming language the app is written in.
+- **Query parameter:** the part of a web address after `?` (for example `?order=HM-1042`), used to keep which order is open across clicks.
 - **Random seed:** a starting number for a random generator. The same seed always produces the same "random" data, so the demo is identical on every run.
 - **Rate limit:** a cap on how many requests an app may send to a service (like Google Sheets) in a given time.
 - **RAW (write mode):** a Google Sheets setting that stores exactly the value sent, without turning it into a formula, date or number.
@@ -98,6 +100,7 @@ Plain-English meanings of the technical terms used in this journal. Alphabetical
 - **Tail-lift:** a powered platform on the back of a van (here, the Luton) for lifting heavy items like stone-topped units.
 - **Teaching to the test:** getting a flattering score because the test questions (or their answers) were already seen. Avoided by keeping the golden set separate from the demo.
 - **Test-driven development (TDD), test-first:** writing a failing test first, then the code to make it pass, so every rule is proven to work.
+- **Timeline:** the order page's list of every message and approved change for one order, newest first.
 - **Token:** the small chunks of text (roughly three-quarters of a word) that Claude reads and writes. API costs are charged per token.
 - **Trust rule:** this project's core principle: AI reads and drafts, fixed rules do the maths, a person approves.
 - **Untrusted input:** any text from outside the business (customer messages, here) that might be wrong or even hostile, so it is checked and never obeyed.
