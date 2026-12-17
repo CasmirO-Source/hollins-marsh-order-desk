@@ -8,7 +8,8 @@ The strongest points so far, mapped to the brief's three parts. Video is 10 minu
 - Covered all seven of his problems, deepest on reading messages and finding an order fast. (02, 05)
 - Kept his team's Google Sheet as the database, because they trust it and are nervous about leaving it. (02, 03)
 - The trust rule answers "no lazy button that makes mistakes": AI reads and drafts, fixed rules do the maths, a person approves, and every suggestion shows the customer's own words. (05)
-- State the assumptions: 12 staff, about 20 orders a week aiming for 40, about £3,800 average order, 3 vans, 6 trade partners, London and the South East. (05) Note: the invented orders average nearer £4,000 (median) to £4,900 (mean), because some have several units; say "around £4,000" or explain the gap. (20)
+- State the assumptions: 12 staff, about 20 orders a week aiming for 40, about £3,800 average order, 3 vans, 6 trade partners, London and the South East. (05) The demo data backs this up: across the 52 orders that have a quote, the median is about £3,760 and the mean about £4,450. (20)
+  - *Correction (2026-12-17):* an earlier note here said the demo orders averaged about £4,000 (median) to £4,900 (mean) and suggested changing the line. Those figures were from the Task 6 board post, worked out on an older version of the seed. Task 16 recalculated them on the current seed, using only orders that have been quoted, and "about £3,800" holds.
 - The app re-reads a cell before changing it, so it never overwrites a colleague's hand edit in the Sheet. (10)
 - Orders keep short, readable IDs like HM-1043 that staff can say on the phone. (10)
 - Shares the Sheet safely: only touches the cells it changes, copes with moved columns, and a customer's "=" can't become a formula. (11)

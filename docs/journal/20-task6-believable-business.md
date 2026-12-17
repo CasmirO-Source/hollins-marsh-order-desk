@@ -49,3 +49,7 @@ There are two more pieces. A **live inbox** of 30 hand-written new messages is t
 ## Say it on camera
 
 "The data is invented, but I made it behave like a real business, right down to the order a conversation happens in, because the AI is only as believable as what it reads."
+
+## Correction (2026-12-17)
+
+Order values: on the current seed, across the 52 orders that have a quote, the median order is about £3,760 and the mean about £4,450 (figures calculated in Task 16). That fits the design's assumption of "about £3,800 a job". An earlier note in `video-notes.md` gave £4,000 (median) and £4,900 (mean); those came from the Task 6 board post, which was based on an older seed, and have been corrected there.
