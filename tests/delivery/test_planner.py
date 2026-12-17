@@ -314,3 +314,61 @@ def test_every_van_gets_a_driver_when_there_are_enough():
     result = plan([], [], vans=SEED_VANS, drivers=drivers)
     monday = {vd.van_id: vd.driver_id for vd in result.van_days if vd.day == "Mon"}
     assert monday == {"V1": "DR2", "V2": "DR4", "V3": "DR1"}
+
+
+def test_later_van_day_already_serving_the_area_beats_an_empty_earlier_one():
+    # Heavy order must take Mon V3 (tail-lift). The light one, same area, joins it
+    # rather than starting Mon V1, which comes first in day/van order.
+    orders = [order("HM-1"), order("HM-2", "GU3 1AA")]
+    items = [item("HM-1", width=1800), item("HM-2")]
+    result = plan(orders, items, vans=SEED_VANS, drivers=SEED_DRIVERS)
+    heavy_day, _ = find_stop(result, "HM-1")
+    assert heavy_day.van_id == "V3"
+    assert find_stop(result, "HM-2")[0] is heavy_day
+
+
+def test_unknown_product_is_unplaced_not_zero_kg():
+    result = plan([order("HM-1")], [item("HM-1", width=1800, product="Vanty unit")], drivers=TWO_DRIVERS)
+    assert result.unplaced == [("HM-1", "unknown product/stone/basin on item 1: 'Vanty unit'")]
+
+
+def test_unknown_stone_and_basin_are_unplaced():
+    result = plan([order("HM-1"), order("HM-2")],
+                  [item("HM-1", stone="Marble?"), item("HM-2", basin="Mystery")])
+    assert dict(result.unplaced) == {
+        "HM-1": "unknown product/stone/basin on item 1: 'Marble?'",
+        "HM-2": "unknown product/stone/basin on item 1: 'Mystery'",
+    }
+
+
+def test_days_and_van_ids_are_matched_ignoring_case_and_spaces():
+    drivers = [{"driver_id": "DR1", "name": "D", "can_drive": "v1 , V2", "works_days": "mon, TUE"}]
+    vans = [dict(VANS[0], van_id=" v1 ")]
+    result = plan([order("HM-1")], [item("HM-1")], vans=vans, drivers=drivers)
+    assert [(vd.day, vd.van_id) for vd in result.van_days] == [("Mon", "V1"), ("Tue", "V1")]
+    moved = move_order(result, "HM-1", "tue", "v1")
+    assert find_stop(moved, "HM-1")[0].day == "Tue"
+
+
+def test_empty_week_gives_empty_van_days_and_nothing_unplaced():
+    result = plan([], [])
+    assert result.unplaced == [] and all(vd.stops == [] for vd in result.van_days)
+
+
+def test_order_with_no_items_is_unplaced():
+    result = plan([order("HM-1")], [])
+    assert result.unplaced == [("HM-1", "no items on order")]
+
+
+def test_lower_case_unspaced_postcode_is_planned():
+    result = plan([order("HM-1", "gu24ab")], [item("HM-1")])
+    assert find_stop(result, "HM-1")[1].area == "Guildford"
+
+
+def test_second_stop_eta_is_first_eta_plus_forty_minutes_plus_travel():
+    result = plan([order("HM-1", "GU2 1AA"), order("HM-2", "GU3 1AA")], [item("HM-1"), item("HM-2")])
+    first, second = find_stop(result, "HM-1")[0].stops
+    leg = haversine_km((51.24, -0.60), (51.25, -0.62)) * 1.3 / 45 * 60
+    start = 8 * 60 + haversine_km((51.2362, -0.5704), (51.24, -0.60)) * 1.3 / 45 * 60
+    expected = round(start + 40 + leg)
+    assert second.eta == f"{expected // 60:02d}:{expected % 60:02d}"

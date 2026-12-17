@@ -102,13 +102,22 @@ def item_load(item: dict, catalogue: Catalogue) -> tuple[float, float]:
         raise ValueError("item is missing a dimension")
     volume = width * depth * height / 1e9 * PACKAGING_FACTOR
 
+    # An unknown name must not silently weigh 0 kg (it could slip past the tail-lift check).
     band = catalogue.product_band(item.get("product") or "", min(width, MAX_BAND_MM))
-    weight = band.weight_kg if band else 0.0
-    stone = catalogue.find("stone", item.get("stone_top") or "")
-    if stone:
+    if band is None:
+        raise ValueError(f"unknown product: {item.get('product')!r}")
+    weight = band.weight_kg
+    stone_name = item.get("stone_top") or ""
+    if stone_name:  # blank means no stone (cabinets): 0 kg
+        stone = catalogue.find("stone", stone_name)
+        if stone is None:
+            raise ValueError(f"unknown stone: {stone_name!r}")
         weight += stone.weight_kg * width / 1000
-    basin = catalogue.find("basin", item.get("basin") or "")
-    if basin:
+    basin_name = item.get("basin") or ""
+    if basin_name:
+        basin = catalogue.find("basin", basin_name)
+        if basin is None:
+            raise ValueError(f"unknown basin: {basin_name!r}")
         weight += basin.weight_kg
     return volume, weight
 
@@ -122,6 +131,27 @@ def _eta_text(minutes: float) -> str:
 
 def _travel_minutes(a: tuple[float, float], b: tuple[float, float]) -> float:
     return haversine_km(a, b) * ROAD_FACTOR / SPEED_KMH * 60
+
+
+def _warnings(van_day: VanDay) -> list[str]:
+    """Everything Sam should look at on this van-day."""
+    ordered = van_day.stops
+    warnings: list[str] = []
+    if any(s.heaviest_item_kg > TWO_PERSON_KG for s in ordered):
+        warnings.append("two-person lift")
+    if any(s.heaviest_item_kg > TAIL_LIFT_KG for s in ordered) and not van_day.tail_lift:
+        warnings.append("needs a tail-lift van")
+    if any(s.bespoke for s in ordered):
+        warnings.append(BESPOKE_WARNING)
+    if van_day.volume_used > van_day.capacity_m3:
+        warnings.append("over capacity (volume)")
+    if van_day.weight_used > van_day.payload_kg:
+        warnings.append("over capacity (payload)")
+    if (van_day.volume_used <= van_day.capacity_m3 and van_day.weight_used <= van_day.payload_kg
+            and (van_day.volume_used > FULL_FRACTION * van_day.capacity_m3
+                 or van_day.weight_used > FULL_FRACTION * van_day.payload_kg)):
+        warnings.append("over 90% full")
+    return warnings
 
 
 def _refresh(van_day: VanDay) -> None:
@@ -145,26 +175,20 @@ def _refresh(van_day: VanDay) -> None:
     van_day.volume_used = sum(s.volume for s in ordered)
     van_day.weight_used = sum(s.weight for s in ordered)
 
-    warnings: list[str] = []
-    if any(s.heaviest_item_kg > TWO_PERSON_KG for s in ordered):
-        warnings.append("two-person lift")
-    if any(s.heaviest_item_kg > TAIL_LIFT_KG for s in ordered) and not van_day.tail_lift:
-        warnings.append("needs a tail-lift van")
-    if any(s.bespoke for s in ordered):
-        warnings.append(BESPOKE_WARNING)
-    if van_day.volume_used > van_day.capacity_m3:
-        warnings.append("over capacity (volume)")
-    if van_day.weight_used > van_day.payload_kg:
-        warnings.append("over capacity (payload)")
-    if (van_day.volume_used <= van_day.capacity_m3 and van_day.weight_used <= van_day.payload_kg
-            and (van_day.volume_used > FULL_FRACTION * van_day.capacity_m3
-                 or van_day.weight_used > FULL_FRACTION * van_day.payload_kg)):
-        warnings.append("over 90% full")
-    van_day.warnings = warnings
+    van_day.warnings = _warnings(van_day)
 
 
 def _split_list(text: str) -> list[str]:
     return [part.strip() for part in str(text or "").split(",") if part.strip()]
+
+
+def _day(text: str) -> str:
+    """"mon", " MONDAY" and "Mon" all give "Mon"."""
+    return str(text).strip().title()[:3]
+
+
+def _van_id(text: str) -> str:
+    return str(text).strip().upper()
 
 
 def _build_van_days(vans: list[dict], drivers: list[dict]) -> list[VanDay]:
@@ -178,21 +202,22 @@ def _build_van_days(vans: list[dict], drivers: list[dict]) -> list[VanDay]:
     def has_lift(van: dict) -> bool:
         return str(van["tail_lift"]).strip().lower() == "yes"
 
-    fill_order = sorted(vans, key=lambda v: (not has_lift(v), v["van_id"]))
+    fill_order = sorted(vans, key=lambda v: (not has_lift(v), _van_id(v["van_id"])))
     van_days: list[VanDay] = []
     for day in DAYS:
         used: set[str] = set()
         todays: list[VanDay] = []
         for van in fill_order:
             options = [d for d in drivers
-                       if d["driver_id"] not in used and day in _split_list(d["works_days"])
-                       and van["van_id"] in _split_list(d["can_drive"])]
+                       if d["driver_id"] not in used
+                       and day in [_day(x) for x in _split_list(d["works_days"])]
+                       and _van_id(van["van_id"]) in [_van_id(x) for x in _split_list(d["can_drive"])]]
             if not options:
                 continue
             driver = min(options, key=lambda d: (len(_split_list(d["can_drive"])), d["driver_id"]))
             used.add(driver["driver_id"])
             todays.append(VanDay(
-                day=day, van_id=van["van_id"], driver_id=driver["driver_id"], stops=[],
+                day=day, van_id=_van_id(van["van_id"]), driver_id=driver["driver_id"], stops=[],
                 volume_used=0.0, weight_used=0.0, warnings=[],
                 capacity_m3=float(van["load_volume_m3"] or 0),
                 payload_kg=float(van["max_payload_kg"] or 0),
@@ -217,7 +242,11 @@ def _build_stop(order: dict, items: list[dict], catalogue: Catalogue,
     for item in sorted(items, key=lambda i: i["item_no"]):
         if not (item.get("width_mm") and item.get("depth_mm") and item.get("height_mm")):
             return f"missing dimensions on item {item['item_no']}"
-        item_volume, item_weight = item_load(item, catalogue)
+        try:
+            item_volume, item_weight = item_load(item, catalogue)
+        except ValueError as problem:  # unknown product, stone or basin name
+            name = str(problem).split(": ", 1)[1]
+            return f"unknown product/stone/basin on item {item['item_no']}: {name}"
         volume += item_volume
         weight += item_weight
         heaviest = max(heaviest, item_weight)
@@ -232,6 +261,22 @@ def _fits(van_day: VanDay, stop: Stop) -> bool:
         return False
     return (van_day.volume_used + stop.volume <= van_day.capacity_m3
             and van_day.weight_used + stop.weight <= van_day.payload_kg)
+
+
+def _place(stop: Stop, van_days: list[VanDay]) -> bool:
+    """First-fit: try van-days already serving the area, then empty ones.
+
+    Two passes so a later van-day that already has this area beats an earlier
+    empty one (keeps one area on one van). Both go in day/van order.
+    """
+    same_area = [vd for vd in van_days if any(s.area == stop.area for s in vd.stops)]
+    empty = [vd for vd in van_days if not vd.stops]
+    for van_day in same_area + empty:
+        if _fits(van_day, stop):
+            van_day.stops.append(stop)
+            _refresh(van_day)
+            return True
+    return False
 
 
 def plan_week(week: str, orders: list[dict], items: list[dict], customers: list[dict],
@@ -264,24 +309,16 @@ def plan_week(week: str, orders: list[dict], items: list[dict], customers: list[
 
     # Nearest area first, then biggest first: big orders get the first pick of space.
     candidates.sort(key=lambda s: (area_distance[s.area], -s.volume, s.order_id))
-    any_tail_lift = any(vd.tail_lift for vd in van_days)
     for stop in candidates:
-        for van_day in van_days:
-            serves_area = not van_day.stops or any(s.area == stop.area for s in van_day.stops)
-            if serves_area and _fits(van_day, stop):
-                van_day.stops.append(stop)
-                _refresh(van_day)
-                break
+        if _place(stop, van_days):
+            continue
+        any_tail_lift = any(vd.tail_lift for vd in van_days)
+        if stop.heaviest_item_kg > TAIL_LIFT_KG and not any_tail_lift:
+            reason = "too heavy for any van without tail-lift"
         else:
-            if stop.heaviest_item_kg > TAIL_LIFT_KG and not any_tail_lift:
-                reason = "too heavy for any van without tail-lift"
-            else:
-                reason = "no space left this week"
-            unplaced.append((stop.order_id, reason))
-            unplaced_stops[stop.order_id] = stop
-
-    for van_day in van_days:
-        _refresh(van_day)
+            reason = "no space left this week"
+        unplaced.append((stop.order_id, reason))
+        unplaced_stops[stop.order_id] = stop
     return Plan(week=week, van_days=van_days, unplaced=unplaced, unplaced_stops=unplaced_stops)
 
 
@@ -296,6 +333,7 @@ def move_order(plan: Plan, order_id: str, day: str, van_id: str) -> Plan:
         unplaced=list(plan.unplaced),
         unplaced_stops=dict(plan.unplaced_stops),
     )
+    day, van_id = _day(day), _van_id(van_id)
     target = next((vd for vd in new.van_days if vd.day == day and vd.van_id == van_id), None)
     if target is None:
         raise ValueError(f"no van {van_id} with a driver on {day}")
