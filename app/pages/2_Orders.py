@@ -19,7 +19,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import streamlit as st
 
 from common import (CHANGED_IN_SHEET, catalogue, channel_name, chase_channel, find_orders, flash, item_lines,
-                    latest_draft, missing_words, money, page_setup, problem, show_flash, show_problem,
+                    latest_draft, missing_words, money, page_setup, plain, problem, show_flash, show_problem,
                     still_needed, status_badge, store, timeline, why_not_priceable, words_for)
 from orderdesk.ai.ask import ask_order
 from orderdesk.ai.client import AIError
@@ -158,7 +158,7 @@ def calculate_quote(order_id: str, shown_total: float | None) -> None:
     except NeedsBespokePrice as error:
         problem("quote", f"Item {error.item_no} is wider than our widest standard size, so a person must price it.")
     except ValueError as error:  # e.g. a misspelt product typed into the Sheet
-        problem("quote", f"Can't price this order: {error}. Correct it in the Sheet, then try again.")
+        problem("quote", f"Can't price this order: {plain(error)}. Correct it in the Sheet, then try again.")
     except InvalidOperation:  # e.g. "forty pounds" typed in an adjustment's amount
         problem("quote", "Can't price this order: one of its money cells in the Sheet (an adjustment's amount "
                          "or the quote total) isn't a plain number. Correct it in the Sheet, then try again.")
@@ -168,7 +168,8 @@ def calculate_quote(order_id: str, shown_total: float | None) -> None:
         problem("quote", GONE)
     else:
         if shown_total is not None and money(shown_total) != money(quote.total):
-            flash("success", f"Quote saved: the total changed from {money(shown_total)} to {money(quote.total)}.")
+            flash("success", f"Quote saved: the total changed from {plain(money(shown_total))} "
+                             f"to {money(quote.total)}.")
         else:
             flash("success", f"Quote saved: {money(quote.total)} including VAT.")
 
@@ -187,13 +188,16 @@ def show_quote(order: dict, items: list[dict], adjustments: list[dict]) -> None:
     reason = why_not_priceable(items)
     quote = None if reason else price_now(order, items, adjustments)
     total_differs = saved is not None and quote is not None and money(saved) != money(quote.total)
+    # The saved total is the Sheet's cell, maybe hand-typed text, so it goes through plain()
+    # before any Markdown. The rules' total is always a number, so it needs nothing.
+    saved_text = plain(money(saved))
 
     # Past "Quoted", the saved total is the price agreed with the customer, so
     # changing it must be a deliberate tick, not one click. The key holds both
     # figures, so if either changes the tick is cleared and must be given again.
     confirmed = True
     if total_differs and order["status"] not in NOT_YET_AGREED:
-        confirmed = st.checkbox(f"Change the agreed total from {money(saved)} to {money(quote.total)}",
+        confirmed = st.checkbox(f"Change the agreed total from {saved_text} to {money(quote.total)}",
                                 key=f"confirm_quote_{order['order_id']}_{saved}_{quote.total}")
     st.button("Calculate quote", key="calculate_quote", type="primary", disabled=bool(reason) or not confirmed,
               help=reason or "Price the order with the fixed rules and save the total on the order",
@@ -206,14 +210,14 @@ def show_quote(order: dict, items: list[dict], adjustments: list[dict]) -> None:
         st.caption("No quote saved on this order yet.")
         return
     if quote is None:
-        st.markdown(f"Saved quote total: **{money(saved)}**. The lines can't be shown until the order can be priced.")
+        st.markdown(f"Saved quote total: **{saved_text}**. The lines can't be shown until the order can be priced.")
         return
     st.dataframe([{"Item": line.item_no or "", "Description": line.description,
                    "Amount before VAT": money(line.amount_ex_vat)} for line in quote.lines], hide_index=True)
     st.markdown(f"Net {money(quote.net)} · VAT {money(quote.vat)} · **Total {money(quote.total)}**")
     if total_differs:
-        st.warning(f"The total saved on the order ({money(saved)}) differs from what the rules give now "
-                   f"({money(quote.total)}). If {money(saved)} is the price agreed with the customer, add an "
+        st.warning(f"The total saved on the order ({saved_text}) differs from what the rules give now "
+                   f"({money(quote.total)}). If {saved_text} is the price agreed with the customer, add an "
                    "adjustment below to make up the difference; if the rules are right, press Calculate quote.")
 
 
@@ -274,7 +278,7 @@ def show_draft(draft: dict | None) -> None:
         st.caption("No chase drafted yet.")
         return
     if draft["state"] != "draft":
-        st.caption(f"Last chase marked as {draft['state']} (drafted {draft['created_at']}).")
+        st.caption(f"Last chase marked as {plain(draft['state'])} (drafted {plain(draft['created_at'])}).")
         return
     text_key = f"draft_text_{draft['draft_id']}"
     st.caption(f"Drafted {draft['created_at']} · send by {channel_name(draft['channel'])}")

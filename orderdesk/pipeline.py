@@ -527,7 +527,9 @@ def _approve_new_enquiry(store: Store, suggestion: dict) -> None:
     # approved, the second must not create the same customer again.
     existing = _customer_with_sender(message["sender"], store.read("Customers"))
     if existing:
-        raise ValueError(f"{message['sender']} is already customer {existing['customer_id']}; use Pick order instead")
+        # The sender's email or phone stays out of the message: it is shown on screen.
+        raise ValueError(f"This sender is already a customer. Reject this one; their first enquiry created "
+                         f"{existing['customer_id']}: add these details to that order by hand")
     details = json.loads(suggestion["value"])
 
     customer_id = store.next_id("Customers", "customer_id", "C-", 4)

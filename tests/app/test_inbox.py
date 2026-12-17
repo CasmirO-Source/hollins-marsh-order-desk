@@ -182,6 +182,30 @@ def test_sheet_edited_since_the_suggestion_shows_a_warning_and_writes_nothing(pr
     assert suggestion_by_id(processed_store, suggestion["suggestion_id"])["state"] == "pending"
 
 
+def test_sheet_text_in_a_not_saved_warning_is_escaped(processed_store, open_page):
+    suggestion = first_field_update(processed_store)
+    key = {"order_id": suggestion["order_id"], "item_no": suggestion["item_no"]}
+    app = open_page(processed_store, INBOX_PAGE).run()
+    processed_store.update("OrderItems", key, {"paint_colour": "**Red** [x](http://evil.example)"})
+
+    app.button(key=f"approve_{suggestion['suggestion_id']}").click().run()
+
+    warning = next(warning.value for warning in app.warning if "changed in the Sheet" in warning.value)
+    assert "\\*\\*Red\\*\\*" in warning and "](http" not in warning
+
+
+def test_a_refused_value_is_shown_escaped(processed_store, open_page):
+    sid = first_field_update(processed_store)["suggestion_id"]
+    app = open_page(processed_store, INBOX_PAGE).run()
+
+    app.button(key=f"edit_{sid}").click().run()
+    app.text_input(key=f"edited_{sid}").input("**Bad** [x](http://evil.example)")
+    app.button(key=f"save_{sid}").click().run()
+
+    warning = next(warning.value for warning in app.warning if "Not saved" in warning.value)
+    assert "\\*\\*Bad\\*\\*" in warning and "](http" not in warning
+
+
 def test_approve_all_safe_ones_skips_changes_whose_quote_was_not_found(processed_store, open_page):
     suggestion = first_field_update(processed_store)  # the fake's quote isn't in the real message
     app = open_page(processed_store, INBOX_PAGE).run()
@@ -273,6 +297,19 @@ def test_markdown_in_a_message_stays_plain_text(make_store, open_page):
     assert "![x](http://example.com/p.png)" in body  # shown exactly as the customer typed it
     assert app.expander[0].label.startswith("\\*\\*Boss\\*\\* \\[click\\]")  # Markdown characters escaped
     assert any(element.value == "**\\# Big news**" for element in app.markdown)
+
+
+def test_a_hand_typed_channel_is_shown_escaped(make_store, open_page):
+    store = make_store(
+        Inbox=[{"message_id": "M-00001", "received_at": "2026-12-16 09:00", "channel": "[web](http://evil.example)",
+                "sender": "jo@example.com", "body": "Hello", "processed": "yes"}],
+        Suggestions=[{"suggestion_id": "S-00001", "message_id": "M-00001", "type": "not_an_order", "state": "pending"}],
+    )
+    app = open_page(store, INBOX_PAGE).run()
+
+    assert not app.exception
+    assert any(caption.value.startswith("\\[web\\]") for caption in app.caption)
+    assert not any("](http" in caption.value for caption in app.caption)
 
 
 def test_messages_claude_could_not_read_are_listed_with_a_retry_button(make_store, open_page):

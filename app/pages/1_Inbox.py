@@ -99,12 +99,12 @@ def try_decision(action, *args, **kwargs) -> bool:
         action(*args, **kwargs)
         return True
     except ChangedInSheet as error:
-        st.warning(f"Not saved: {error}. Someone edited the Sheet after this was suggested, "
+        st.warning(f"Not saved: {plain(error)}. Someone edited the Sheet after this was suggested, "
                    "and their edit wins. Check the order, then decide again.")
     except RowNotFound:
         st.warning("Not saved: the order or item this belongs to is no longer in the Sheet.")
     except ValueError as error:
-        st.warning(f"Not saved: {error}")
+        st.warning(f"Not saved: {plain(error)}")  # the error may quote a value typed by a person
     except AIError as error:
         st.error(f"Claude couldn't read the message for that order: {error}")
     return False
@@ -248,7 +248,7 @@ def message_label(message: dict, what: str) -> str:
 
 def show_message_text(message: dict, quotes: list[str]) -> None:
     """The customer's message as they wrote it, with the quotes Claude relied on highlighted."""
-    st.caption(f"{message['channel']} from {plain(message['sender'])}")
+    st.caption(f"{plain(message['channel'])} from {plain(message['sender'])}")
     if message["subject"]:
         st.markdown(f"**{plain(message['subject'])}**")
     # st.html, not st.markdown: highlight_quotes has escaped the customer's text,

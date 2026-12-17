@@ -304,7 +304,7 @@ def test_saved_total_that_disagrees_with_the_rules_is_pointed_out(make_store, op
     app = open_order(open_page, store)
 
     assert not app.exception
-    expected = "The total saved on the order (£2,184.40) differs from what the rules give now (£2,144.40)"
+    expected = "The total saved on the order (£2,184\\.40) differs from what the rules give now (£2,144.40)"
     assert expected in warnings(app)
     assert "add an adjustment" in warnings(app) and "Calculate quote" in warnings(app)  # both remedies named
 
@@ -322,7 +322,7 @@ def test_changing_an_agreed_total_needs_a_tick_first(seeded_store, open_page):
     Calculate quote stays blocked until the person ticks that they mean to change it."""
     app = open_order(open_page, seeded_store, "HM-1015")
     confirm = app.checkbox[0]
-    assert confirm.label == "Change the agreed total from £6,886.00 to £6,846.00"
+    assert confirm.label == "Change the agreed total from £6,886\\.00 to £6,846.00"  # the Sheet's figure, escaped
     assert app.button(key="calculate_quote").disabled
 
     confirm.check().run()
@@ -331,7 +331,7 @@ def test_changing_an_agreed_total_needs_a_tick_first(seeded_store, open_page):
 
     assert not app.exception
     assert the_order(seeded_store, "HM-1015")["quote_total_inc_vat"] == 6846.00
-    assert [toast.value for toast in app.toast] == ["Quote saved: the total changed from £6,886.00 to £6,846.00."]
+    assert [toast.value for toast in app.toast] == ["Quote saved: the total changed from £6,886\\.00 to £6,846.00."]
 
 
 def test_an_order_not_yet_quoted_needs_no_tick(make_store, open_page):
@@ -365,6 +365,19 @@ def test_a_money_cell_that_is_not_a_number_gets_a_plain_message(make_store, open
     assert not app.exception
     assert "isn't a plain number" in warnings(app)
     assert the_order(store)["quote_total_inc_vat"] == 2144.40
+
+
+def test_sheet_text_in_the_quote_and_chase_panels_is_escaped(make_store, open_page):
+    store = one_order(make_store, items=[item(product="**Vanity** unti")],
+                      Orders=[{**ORDER, "quote_total_inc_vat": "about [x](http://evil.example)"}],
+                      Drafts=[draft("D-00001", "HM-1001", "Hi", "[y](http://evil.example)", state="**sent**")])
+    app = open_order(open_page, store)
+    app.button(key="calculate_quote").click().run()
+
+    assert not app.exception
+    shown = "\n".join(element.value for element in [*app.markdown, *app.caption, *app.warning])
+    assert "](http" not in shown and "**sent**" not in shown and "**Vanity**" not in shown
+    assert "about \\[x\\]" in shown and "\\*\\*sent\\*\\*" in shown and "\\*\\*Vanity\\*\\*" in shown
 
 
 def test_adjustment_form_appends_a_row(make_store, open_page):

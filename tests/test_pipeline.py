@@ -707,8 +707,9 @@ def test_second_enquiry_from_same_new_sender_is_refused(store):
     first, second = rows(store, "Suggestions", type="new_enquiry")
     approve(store, first["suggestion_id"], "Alex")
 
-    with pytest.raises(ValueError, match="new@example.com is already customer C-0002"):
+    with pytest.raises(ValueError, match="Reject this one; their first enquiry created C-0002") as refused:
         approve(store, second["suggestion_id"], "Alex")
+    assert "new@example.com" not in str(refused.value)  # contact details stay off the screen
 
     assert len(rows(store, "Customers")) == 2 and len(rows(store, "Orders")) == 2
     assert one(store, "Suggestions", suggestion_id=second["suggestion_id"])["state"] == "pending"

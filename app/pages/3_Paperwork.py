@@ -11,7 +11,7 @@ from decimal import InvalidOperation
 import streamlit as st
 
 from back_office import can_invoice, explain, item_sort_key, paid_key, recent_invoices
-from common import flash, money, order_link, page_setup, show_flash, status_badge, store
+from common import flash, money, order_link, page_setup, plain, show_flash, status_badge, store
 from orderdesk.config import today
 from orderdesk.paperwork.invoice import InvoiceChanged, create_invoice
 from orderdesk.paperwork.job_card import job_card_pdf
@@ -59,7 +59,7 @@ def show_paperwork(order: dict, customer: dict, items: list[dict], invoiced_orde
     order_id = order["order_id"]
     quoted = order["quote_total_inc_vat"]
     st.markdown(f"{status_badge(order['status'])} · Quote total in the Sheet: "
-                f"{money(quoted) if quoted not in (None, '') else 'not set yet'}")
+                f"{plain(money(quoted)) if quoted not in (None, '') else 'not set yet'}")
 
     job_card, invoice = st.columns(2)
     # Drawing a job card writes nothing, so it is ready to download straight away.

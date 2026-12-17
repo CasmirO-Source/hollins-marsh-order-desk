@@ -299,6 +299,16 @@ def test_an_item_with_a_blank_number_still_gets_a_job_card(make_store, open_page
     assert "Job card (PDF)" in download_labels(app)
 
 
+def test_a_hand_typed_quote_total_and_status_are_shown_escaped(seeded_store, open_page):
+    seeded_store.update("Orders", {"order_id": "HM-1034"},
+                        {"quote_total_inc_vat": "[x](http://evil.example)", "status": "**Done**"})
+    app = choose(open_paperwork(seeded_store, open_page), "HM-1034")
+
+    assert not app.exception
+    line = next(element.value for element in app.markdown if "Quote total in the Sheet" in element.value)
+    assert "](http" not in line and "**Done**" not in line
+
+
 def test_page_with_an_empty_sheet_shows_empty_states(empty_store, open_page):
     app = open_paperwork(empty_store, open_page)
 

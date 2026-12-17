@@ -128,9 +128,12 @@ def money(amount) -> str:
 
 
 def status_badge(status: str) -> str:
-    """The status as a coloured Markdown badge, for st.markdown."""
+    """The status as a coloured Markdown badge, for st.markdown.
+
+    The status may be hand-typed in the Sheet, so it goes through plain(): a "]" would end the badge early.
+    """
     colour = STATUS_COLOURS.get(status, "gray")
-    return f":{colour}-badge[{status or 'No status'}]"
+    return f":{colour}-badge[{plain(status) or 'No status'}]"
 
 
 def order_link(order_id: str) -> None:

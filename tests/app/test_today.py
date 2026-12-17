@@ -52,6 +52,8 @@ def test_money_is_pounds_with_commas_and_pence():
 def test_status_badge_names_the_status():
     assert "Awaiting customer" in status_badge("Awaiting customer")
     assert "Something odd" in status_badge("Something odd")  # a hand-typed status still shows
+    typed = status_badge("On hold] [call](http://x)")  # a "]" would end the badge early
+    assert "\\]" in typed and "](http" not in typed
 
 
 def test_today_on_the_demo_data_shows_every_metric(seeded_store, open_page):
