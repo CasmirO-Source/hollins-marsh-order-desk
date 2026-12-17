@@ -88,7 +88,8 @@ def test_missing_expected_fields_are_listed():
     assert score.missing_fields == fields
 
 
-def test_summarise_empty_denominators_are_one():
+def test_summarise_empty_has_no_flattering_numbers():
     report = summarise([], cost_gbp=0.5)
-    assert (report.field_precision, report.field_recall, report.match_accuracy) == (1.0, 1.0, 1.0)
+    assert report.wrong_marked_low_share is None
+    assert (report.field_precision, report.field_recall) == (1.0, 1.0)
     assert report.cost_gbp_estimate == 0.5

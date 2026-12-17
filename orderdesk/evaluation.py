@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from orderdesk.ai.schemas import ExtractResult, FieldFinding, MatchResult
 from orderdesk.rules.catalogue import Catalogue
-from orderdesk.rules.spec import check_value
+from orderdesk.rules.spec import CheckResult, check_value
 
 DIMENSIONS = ("width_mm", "depth_mm", "height_mm")
 
@@ -24,6 +24,7 @@ class CaseScore:
     wrong_marked_low: int  # wrong + extra findings the AI itself marked low confidence
     off_catalogue_caught: int
     missing_fields: list[dict] = field(default_factory=list)  # expected, but the AI did not report them
+    note: str = ""  # why the case could not be run properly, if it could not
 
 
 @dataclass
@@ -32,9 +33,16 @@ class Report:
     match_accuracy: float
     field_precision: float
     field_recall: float
-    wrong_marked_low_share: float
+    wrong_marked_low_share: float | None  # None when there were no wrong or extra findings
     off_catalogue_caught: int
     cost_gbp_estimate: float
+    # The raw counts behind the percentages, so the numbers can be shown honestly.
+    correct: int = 0
+    expected: int = 0
+    wrong: int = 0
+    extra: int = 0
+    low_marked: int = 0
+    matched: int = 0
 
 
 def _ratio(top: int, bottom: int) -> float:
@@ -91,7 +99,10 @@ def score_case(case: dict, match: MatchResult, extract: ExtractResult | None, ca
 
     for finding in (extract.findings if extract else []):
         key = (finding.item_no, finding.field)
-        checked = check_value(catalogue, finding.field, finding.value)
+        try:
+            checked = check_value(catalogue, finding.field, finding.value)
+        except ValueError:  # a field the rules do not know: cannot be right
+            checked = CheckResult("unreadable", None, "unknown field")
         record = {"item_no": finding.item_no, "new_item_ref": finding.new_item_ref, "field": finding.field,
                   "value": finding.value, "checked": checked.value, "check_status": checked.status,
                   "confidence": finding.confidence, "quote": finding.quote}
@@ -126,12 +137,16 @@ def summarise(scores: list[CaseScore], cost_gbp: float) -> Report:
     wrong = sum(len(s.wrong_fields) for s in scores)
     extra = sum(len(s.extra_fields) for s in scores)
     expected = sum(s.expected_fields for s in scores)
+    low = sum(s.wrong_marked_low for s in scores)
+    matched = sum(s.match_correct for s in scores)
     return Report(
         cases=len(scores),
         match_accuracy=_ratio(sum(s.match_correct for s in scores), len(scores)),
         field_precision=_ratio(correct, correct + wrong + extra),
         field_recall=_ratio(correct, expected),
-        wrong_marked_low_share=_ratio(sum(s.wrong_marked_low for s in scores), wrong + extra),
+        # Nothing wrong means nothing to flag: say "no data" rather than a flattering 100%.
+        wrong_marked_low_share=low / (wrong + extra) if wrong + extra else None,
         off_catalogue_caught=sum(s.off_catalogue_caught for s in scores),
         cost_gbp_estimate=cost_gbp,
+        correct=correct, expected=expected, wrong=wrong, extra=extra, low_marked=low, matched=matched,
     )

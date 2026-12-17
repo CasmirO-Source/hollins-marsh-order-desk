@@ -31,7 +31,7 @@ GBP_PER_CALL = (0.01, 0.02)  # rough guess, only used for the question before th
 def load_cases(path: Path, limit: int | None) -> list[dict]:
     lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     cases = [json.loads(line) for line in lines]
-    return cases[:limit] if limit else cases
+    return cases if limit is None else cases[:limit]
 
 
 def run_case(case: dict, catalogue: Catalogue) -> tuple[CaseScore, dict]:
@@ -46,7 +46,11 @@ def run_case(case: dict, catalogue: Catalogue) -> tuple[CaseScore, dict]:
 
     extract = None
     if expected["decision"] == "existing_order":
-        order = next(o for o in before["orders"] if o["order_id"] == expected["order_id"])
+        order = next((o for o in before["orders"] if o["order_id"] == expected["order_id"]), None)
+        if order is None:  # a broken case: score it as a miss instead of crashing the run
+            score = score_case(case, match, None, catalogue)
+            score.note = f"case names order {expected['order_id']} but it is not in its 'before' data"
+            return score, {"case_id": case["case_id"], "match": match.model_dump(), "extract": None}
         items = [i for i in before["items"] if i["order_id"] == order["order_id"]]
         extract = extract_spec(case["message"], order, items, before.get("recent", []), catalogue)
     elif expected["decision"] == "new_enquiry":
@@ -59,13 +63,21 @@ def run_case(case: dict, catalogue: Catalogue) -> tuple[CaseScore, dict]:
     return score, record
 
 
+def _count(top: int, bottom: int, empty: str = "n/a") -> str:
+    """'25 of 27 (93%)', or the `empty` wording when there is nothing to divide by."""
+    return f"{top} of {bottom} ({top / bottom:.0%})" if bottom else empty
+
+
 def format_report(report: Report) -> str:
+    """The summary table. Counts come with every percentage so nothing looks bigger than it is."""
+    found = report.correct + report.wrong + report.extra
     rows = [
         ("Cases", str(report.cases)),
-        ("Match accuracy", f"{report.match_accuracy:.0%}"),
-        ("Field precision", f"{report.field_precision:.0%}"),
-        ("Field recall", f"{report.field_recall:.0%}"),
-        ("Wrong answers the AI marked low confidence", f"{report.wrong_marked_low_share:.0%}"),
+        ("Match accuracy", _count(report.matched, report.cases)),
+        ("Field precision (findings that were right)", _count(report.correct, found)),
+        ("Field recall (expected fields found)", _count(report.correct, report.expected)),
+        ("Wrong or unexpected findings marked low confidence",
+         _count(report.low_marked, report.wrong + report.extra, "n/a (no wrong findings)")),
         ("Off-catalogue values caught by the rules", str(report.off_catalogue_caught)),
         ("Estimated cost", f"£{report.cost_gbp_estimate:.2f}"),
     ]
@@ -75,8 +87,10 @@ def format_report(report: Report) -> str:
 def format_misses(cases: list[dict], scores: list[CaseScore], records: list[dict]) -> str:
     """Every case that was not perfect: what was expected, what came back, and the AI's quote."""
     lines: list[str] = []
-    for case, score, record in zip(cases, scores, records):
+    for case, score, record in zip(cases, scores, records):  # zip stops at the cases that actually ran
         problems: list[str] = []
+        if score.note:
+            problems.append(f"- Note: {score.note}")
         if not score.match_correct:
             got = record["match"]
             problems.append(f"- Match: expected {case['expected']['decision']} / {case['expected']['order_id'] or 'no order'}; "
@@ -96,10 +110,10 @@ def format_misses(cases: list[dict], scores: list[CaseScore], records: list[dict
 
 
 def write_results(out_dir: Path, stamp: str, report: Report, cases: list[dict],
-                  scores: list[CaseScore], records: list[dict]) -> Path:
+                  scores: list[CaseScore], records: list[dict], stopped: str = "") -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{stamp}.md"
-    path.write_text(f"# Evaluation {stamp}\n\n## Summary\n\n{format_report(report)}\n\n"
+    path.write_text(f"# Evaluation {stamp}\n\n{stopped}## Summary\n\n{format_report(report)}\n\n"
                     f"## Misses\n\n{format_misses(cases, scores, records)}\n", encoding="utf-8")
     # The full AI answers, for digging into later. Git ignores these .raw.json files.
     (out_dir / f"{stamp}.raw.json").write_text(json.dumps(records, indent=2), encoding="utf-8")
@@ -124,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     catalogue = Catalogue.from_rows(CATALOGUE_ROWS)
     scores: list[CaseScore] = []
     records: list[dict] = []
+    stopped = ""
     try:
         for case in cases:
             score, record = run_case(case, catalogue)
@@ -133,13 +148,15 @@ def main(argv: list[str] | None = None) -> int:
                   f"fields {score.correct_fields}/{score.expected_fields}")
     except AIError as error:
         print(f"Stopped: {error}")
-        return 1
+        stopped = f"**Stopped after {len(scores)} of {len(cases)} cases: {error}**\n\n"
 
     report = summarise(scores, client.estimated_cost_gbp())
-    print("\n" + format_report(report))
-    path = write_results(args.out, datetime.now().strftime("%Y-%m-%d-%H%M"), report, cases, scores, records)
-    print(f"\nResults written to {path}")
-    return 0
+    if scores:  # with nothing scored (e.g. no credentials) there is nothing worth saving
+        print("\n" + format_report(report))
+        stamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
+        path = write_results(args.out, stamp, report, cases, scores, records, stopped)
+        print(f"\nResults written to {path}")
+    return 1 if stopped else 0
 
 
 if __name__ == "__main__":
