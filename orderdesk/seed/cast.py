@@ -10,6 +10,9 @@ formats are deliberately mixed, as staff typed them into the Sheet over time.
 
 Blank fields ("") are decisions the customer has not made yet.
 """
+from datetime import date
+
+DELIVERED_STATUSES = {"Delivered", "Invoiced", "Paid"}
 
 
 def _customer(number: int, name: str, email: str, phone: str, postcode: str,
@@ -47,11 +50,18 @@ CAST_CUSTOMERS: list[dict] = [
 def _order(number: int, customer: int, status: str, project: str, created: str, postcode: str,
            items: list[dict], week: str = "", fitting: str = "no", partner_id: str = "",
            notes: str = "", invoice: "dict | None" = None) -> dict:
-    """One order. `invoice` holds the issued and paid dates for Invoiced/Paid orders."""
+    """One order. `invoice` holds the issued and paid dates for Invoiced/Paid orders.
+
+    Delivered orders are taken to have arrived on the Wednesday of their delivery week.
+    """
+    delivered = ""
+    if status in DELIVERED_STATUSES:
+        year, number_of_week = week.split("-W")
+        delivered = date.fromisocalendar(int(year), int(number_of_week), 3).isoformat()
     return {"order_id": f"HM-{number}", "customer_id": f"C-{customer:04d}", "partner_id": partner_id,
             "created": created, "status": status, "project_name": project, "delivery_postcode": postcode,
             "target_delivery_week": week, "fitting": fitting, "notes": notes, "items": items,
-            "invoice": invoice}
+            "delivered": delivered, "invoice": invoice}
 
 
 CAST_ORDERS: list[dict] = [
@@ -116,7 +126,7 @@ CAST_ORDERS: list[dict] = [
            invoice={"issued": "2026-10-30", "paid_date": "2026-11-12"},
            items=[_vanity(1600, 520, 850, "Soft Linen", "Portland Limestone", "Shallow trough basin",
                           "Wall taps, polished nickel", "Unslotted waste", "Leather pull")]),
-    _order(1019, 6, "Paid", "Kids' bathroom", "2026-08-12", "SW4 0LD", week="2026-W48",
+    _order(1019, 6, "Paid", "Kids' bathroom", "2026-08-12", "SW4 0LD", week="2026-W47",
            invoice={"issued": "2026-11-24", "paid_date": "2026-12-04"},
            items=[_vanity(1000, 460, 800, "Sea Salt Blue", "White Quartz", "Rectangular countertop basin",
                           "Mono mixer, chrome", "Click-clack waste, chrome", "Cup pull black")]),

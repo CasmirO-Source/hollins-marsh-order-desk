@@ -8,6 +8,10 @@ decided it. Filler orders get one to three short template messages.
 Messages are built from small sentence templates, wrapped in the style of
 their channel: emails have greetings and sign-offs, WhatsApp is short with
 emoji, phone notes are typed by staff in shorthand.
+
+Every thread keeps events in order: decisions and early questions come before
+the quote, deposit and "how's it going?" messages after it, thanks after the
+delivery, and "invoice received" after the invoice.
 """
 import random
 from datetime import date, datetime, time, timedelta
@@ -39,8 +43,8 @@ CHATTER_EARLY = ["Photos of the space attached, sorry about the mess!", "Thanks 
                  "We're away next week so no rush on this.", "Could you send the colour card again? My other half wants another look."]
 CHATTER_PAID = ["Deposit sent this morning, reference {order_id}.", "Paid the deposit, can you confirm you've got it?"]
 CHATTER_MAKING = ["Any idea when it'll be ready?", "How's it coming along? Getting quite excited now!"]
-CHATTER_DONE = ["It's all in and it looks amazing, thank you!", "The fitters were brilliant, please pass on our thanks.",
-                "Invoice received, will pay this week."]
+CHATTER_DONE = ["It's all in and it looks amazing, thank you!", "The fitters were brilliant, please pass on our thanks."]
+CHATTER_INVOICE = ["Invoice received, will pay this week."]
 
 EMAIL_GREETINGS = ["Hi {staff},", "Hello,", "Hi there,", "Dear Hollins & Marsh,"]
 EMAIL_SIGNOFFS = ["Thanks,", "Many thanks,", "Best,", "Kind regards,", "Cheers,"]
@@ -147,27 +151,83 @@ def message(rng: random.Random, when: datetime, channel: str, customer: dict, or
             "body": body, "processed": "yes", "matched_order_id": order["order_id"], "note": ""}
 
 
-def thread_times(rng: random.Random, order: dict, count: int) -> list[datetime]:
-    """`count` times spread from the order's creation to its invoice (or yesterday)."""
-    start = date.fromisoformat(order["created"])
-    end = date.fromisoformat(order["invoice"]["issued"]) if order.get("invoice") else DAY_START.date() - timedelta(days=1)
-    span = max((end - start).days, 1)
+def milestones(order: dict) -> dict:
+    """The dates an order's story hangs on: created, quoted, deposit, delivered, invoiced, paid.
+
+    Only created, delivered and the invoice dates are stored; the quote and
+    deposit fall at fixed points in between, so they always come in that order.
+    Anything that hasn't happened is None.
+    """
+    stage = STATUSES.index(order["status"])
+    created = date.fromisoformat(order["created"])
+    delivered = date.fromisoformat(order["delivered"]) if order.get("delivered") else None
+    invoice = order.get("invoice") or {}
+    end = delivered or DAY_START.date() - timedelta(days=1)
+    span = (end - created).days
+    quoted = deposit = None
+    if stage >= STATUSES.index("Deposit paid"):
+        quoted = created + timedelta(days=max(2, span * 4 // 10))
+        deposit = quoted + timedelta(days=max(1, span // 10))
+    elif stage >= STATUSES.index("Quoted"):
+        quoted = created + timedelta(days=max(2, span * 7 // 10))
+    issued = date.fromisoformat(invoice["issued"]) if invoice.get("issued") else None
+    paid = date.fromisoformat(invoice["paid_date"]) if invoice.get("paid_date") else None
+    return {"created": created, "quoted": quoted, "deposit": deposit, "delivered": delivered,
+            "issued": issued, "paid": paid}
+
+
+def phase_windows(order: dict) -> dict[str, tuple[date, date]]:
+    """(first day, last day) for each stage of conversation this order has reached."""
+    m = milestones(order)
+    yesterday = DAY_START.date() - timedelta(days=1)
+    windows = {"spec": (m["created"], (m["quoted"] - timedelta(days=1)) if m["quoted"] else yesterday)}
+    if m["deposit"]:
+        windows["making"] = (m["deposit"], (m["delivered"] - timedelta(days=1)) if m["delivered"] else yesterday)
+    if m["delivered"]:
+        windows["done"] = (m["delivered"], m["issued"] or yesterday)
+    if m["issued"]:
+        windows["invoice"] = (m["issued"], m["paid"] or yesterday)
+    return windows
+
+
+def spread(rng: random.Random, first: date, last: date, count: int) -> list[datetime]:
+    """`count` times in order, spread across the days from `first` to `last`."""
+    span = max((last - first).days, 0)
     times = []
     for n in range(count):
-        day = start + timedelta(days=int(span * n / count))
+        day = first + timedelta(days=span * n // max(count, 1))
         times.append(datetime.combine(day, time(rng.randint(7, 21), rng.choice([0, 5, 12, 18, 26, 34, 41, 47, 53]))))
-    return times
+    return sorted(times)
 
 
-def chatter_pool(order: dict) -> list[str]:
-    """Small talk that fits how far along the order is."""
-    stage = STATUSES.index(order["status"])
-    pool = list(CHATTER_EARLY)
-    if stage >= STATUSES.index("Deposit paid"):
-        pool += [line.format(order_id=order["order_id"]) for line in CHATTER_PAID] + CHATTER_MAKING
-    if stage >= STATUSES.index("Delivered"):
-        pool += CHATTER_DONE
-    return pool
+def chatter_by_phase(order: dict) -> dict[str, list[str]]:
+    """Small talk that fits each stage the order has reached."""
+    windows = phase_windows(order)
+    pools = {"spec": list(CHATTER_EARLY)}
+    if "making" in windows:
+        pools["making"] = [line.format(order_id=order["order_id"]) for line in CHATTER_PAID] + CHATTER_MAKING
+    if "done" in windows:
+        pools["done"] = list(CHATTER_DONE)
+    if "invoice" in windows:
+        pools["invoice"] = list(CHATTER_INVOICE)
+    return pools
+
+
+def pick_chatter(rng: random.Random, order: dict, count: int) -> dict[str, list[str]]:
+    """Choose `count` small-talk lines, filed under the stage each belongs to."""
+    pools = chatter_by_phase(order)
+    tagged = [(phase, line) for phase, lines in pools.items() for line in lines]
+    chosen = rng.sample(tagged, min(count, len(tagged)))
+    return {phase: [line for p, line in chosen if p == phase] for phase in pools}
+
+
+def date_thread(rng: random.Random, order: dict, phases: dict[str, list]) -> list[tuple[datetime, object]]:
+    """Give each entry of each phase a time inside that phase's window, in order."""
+    dated = []
+    for phase, (first, last) in phase_windows(order).items():
+        entries = phases.get(phase, [])
+        dated += zip(spread(rng, first, last, len(entries)), entries)
+    return dated
 
 
 def item_label(item: dict, items: list[dict]) -> str:
@@ -178,13 +238,9 @@ def item_label(item: dict, items: list[dict]) -> str:
     return f" for the {room}"
 
 
-def cast_thread(rng: random.Random, order: dict, items: list[dict], customer: dict) -> tuple[list[dict], list[dict]]:
-    """A 5-10 message thread for a cast order, and the SpecChanges its decisions justify.
-
-    Each change carries `message_ref` (the message's index in the thread) until
-    message IDs are given out.
-    """
-    planned = []  # (channel, sentences, decisions) where decisions = [(item, fields, sentence)]
+def planned_decisions(rng: random.Random, items: list[dict], customer: dict) -> list[tuple]:
+    """One (channel, sentences, decisions) entry per group of decided fields."""
+    planned = []
     for position, item in enumerate(items):
         groups = DECISION_GROUPS if position == 0 else SECOND_ITEM_GROUPS
         for group in groups:
@@ -194,17 +250,31 @@ def cast_thread(rng: random.Random, order: dict, items: list[dict], customer: di
             channel = rng.choice(channels_for(customer))
             pairs = decision_sentences(rng, item, decided, item_label(item, items), channel == "phone_note")
             planned.append((channel, [s for _, s in pairs], [(item, fields, s) for fields, s in pairs]))
-    chatter = max(5 - len(planned), rng.randint(1, 2))
-    chatter = min(chatter, 10 - len(planned))
-    customer_channels = [c for c in channels_for(customer) if c != "phone_note"] or ["phone_note"]
-    for line in rng.sample(chatter_pool(order), chatter):
-        planned.insert(rng.randint(1, len(planned)), (rng.choice(customer_channels), [line], []))
+    return planned
+
+
+def cast_thread(rng: random.Random, order: dict, items: list[dict], customer: dict) -> tuple[list[dict], list[dict]]:
+    """A 5-10 message thread for a cast order, and the SpecChanges its decisions justify.
+
+    Decisions are all made before the quote, so every change is approved
+    before the price is fixed. Each change carries `message_ref` (the
+    message's place in the thread) until message IDs are given out.
+    """
+    decisions = planned_decisions(rng, items, customer)
+    chatter_count = min(max(5 - len(decisions), rng.randint(1, 2)), 10 - len(decisions))
+    chat_channels = [c for c in channels_for(customer) if c != "phone_note"] or ["phone_note"]
+    phases = {phase: [(rng.choice(chat_channels), [line], []) for line in lines]
+              for phase, lines in pick_chatter(rng, order, chatter_count).items()}
+    spec = list(decisions)  # decisions keep their natural order; small talk drops in between
+    for entry in phases.get("spec", []):
+        spec.insert(rng.randint(1, len(spec)), entry)  # never before the opening message
+    phases["spec"] = spec
     messages, changes = [], []
-    for ref, ((channel, sentences, decisions), when) in enumerate(zip(planned, thread_times(rng, order, len(planned)))):
+    for ref, (when, (channel, sentences, decided)) in enumerate(date_thread(rng, order, phases)):
         messages.append(message(rng, when, channel, customer, order, sentences))
         approver = rng.choice(STAFF)  # one person approves everything in a message
         approved = min(when + timedelta(hours=rng.randint(1, 20)), DAY_START)
-        for item, fields, sentence in decisions:
+        for item, fields, sentence in decided:
             for field in fields:
                 changes.append({"change_id": "", "order_id": order["order_id"], "item_no": item["item_no"],
                                 "field": field, "old_value": "", "new_value": str(item[field]),
@@ -214,14 +284,15 @@ def cast_thread(rng: random.Random, order: dict, items: list[dict], customer: di
 
 
 def filler_thread(rng: random.Random, order: dict, items: list[dict], customer: dict) -> list[dict]:
-    """One to three short messages for a filler order (no spec changes)."""
+    """One to three short messages for a filler order (no spec changes), in order."""
     product = items[0]["product"].lower()
     opening = rng.choice([
         f"We're looking for a made-to-measure {product} for our {order['project_name'].lower()}. Could you send some prices?",
         f"Saw your work at a friend's house and would love a {product} for our {order['project_name'].lower()}.",
         f"Could we get a quote for a {product}? It's for the {order['project_name'].lower()}, we're in {order['delivery_postcode']}.",
     ])
-    lines = [opening] + rng.sample(chatter_pool(order), rng.randint(0, 2))
+    phases = pick_chatter(rng, order, rng.randint(0, 2))
+    phases["spec"] = [opening] + phases.get("spec", [])
     channels = [c for c in channels_for(customer) if c != "phone_note"]
-    times = thread_times(rng, order, len(lines))
-    return [message(rng, when, rng.choice(channels), customer, order, [line]) for line, when in zip(lines, times)]
+    return [message(rng, when, rng.choice(channels), customer, order, [line])
+            for when, line in date_thread(rng, order, phases)]

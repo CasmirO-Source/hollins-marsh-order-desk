@@ -1,6 +1,7 @@
 """The hand-written fixtures: the 30 live inbox messages and the golden eval set."""
 import json
 import re
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import pytest
@@ -127,5 +128,8 @@ def test_golden_covers_the_hard_cases(cases):
 
 
 def test_golden_is_not_a_copy_of_the_live_inbox(cases, live):
-    live_bodies = {m["body"] for m in live}
-    assert not live_bodies & {case["message"]["body"] for case in cases}
+    """Not even a near-copy: the eval must test reading, not memory of the demo."""
+    for case in cases:
+        for message in live:
+            ratio = SequenceMatcher(None, case["message"]["body"], message["body"]).ratio()
+            assert ratio < 0.6, (case["case_id"], message["message_id"], round(ratio, 2))

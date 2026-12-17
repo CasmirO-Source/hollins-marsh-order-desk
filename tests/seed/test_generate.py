@@ -2,6 +2,7 @@
 import json
 import random
 import re
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -12,6 +13,8 @@ from orderdesk.rules.pricing import build_quote
 from orderdesk.rules.spec import check_value, missing_fields, quote_in_message
 from orderdesk.schema import FIELD_CATEGORY, ITEM_FIELDS, STATUSES, TABS
 from orderdesk.seed.generate import LIVE_INBOX_PATH, MISMATCHED_QUOTE_ORDERS, build_seed
+from orderdesk.seed.cast import CAST_ORDERS
+from orderdesk.seed.messages import CHATTER_DONE, CHATTER_INVOICE, CHATTER_MAKING, CHATTER_PAID, milestones
 from orderdesk.seed.reference import DRIVERS, PARTNERS, POSTCODES, VANS, WORKSHOP
 
 QUOTED_INDEX = STATUSES.index("Quoted")
@@ -301,3 +304,59 @@ def test_cabinets_without_basins_are_complete_from_quoted_onwards(seed):
     for item in cabinets:
         assert [item[f] for f in ("stone_top", "basin", "taps", "waste")] == ["", "", "", ""]
         assert item["paint_colour"]
+
+
+# --- Historic timelines keep events in order ---------------------------------
+
+def _messages_by_order(seed: dict) -> dict[str, list[dict]]:
+    threads: dict[str, list[dict]] = {}
+    for message in seed["Inbox"]:
+        if message["processed"] == "yes":
+            threads.setdefault(message["matched_order_id"], []).append(message)
+    return threads
+
+
+def _week_monday(week: str) -> str:
+    year, number = week.split("-W")
+    return date.fromisocalendar(int(year), int(number), 1).isoformat()
+
+
+def test_no_thanks_for_delivery_before_the_delivery_week(seed):
+    weeks = {o["order_id"]: o["target_delivery_week"] for o in seed["Orders"]}
+    for order_id, thread in _messages_by_order(seed).items():
+        for message in thread:
+            if any(line in message["body"] for line in CHATTER_DONE):
+                assert weeks[order_id], order_id
+                assert message["received_at"] >= _week_monday(weeks[order_id]), (order_id, message["message_id"])
+
+
+def test_no_deposit_or_progress_chat_before_the_last_spec_change(seed):
+    last_change = {}
+    for change in seed["SpecChanges"]:
+        last_change[change["order_id"]] = max(last_change.get(change["order_id"], ""), change["approved_at"])
+    later_lines = [line.split(",")[0] for line in CHATTER_PAID] + CHATTER_MAKING
+    for order_id, thread in _messages_by_order(seed).items():
+        for message in thread:
+            if order_id in last_change and any(line in message["body"] for line in later_lines):
+                assert message["received_at"] > last_change[order_id], (order_id, message["message_id"])
+
+
+def test_invoice_chat_comes_after_the_invoice(seed):
+    issued = {i["order_id"]: i["issued"] for i in seed["Invoices"]}
+    for order_id, thread in _messages_by_order(seed).items():
+        for message in thread:
+            if any(line in message["body"] for line in CHATTER_INVOICE):
+                assert message["received_at"] >= issued[order_id], (order_id, message["message_id"])
+
+
+def test_every_spec_change_is_approved_before_the_quote(seed):
+    quoted = {o["order_id"]: milestones(o)["quoted"] for o in CAST_ORDERS}
+    for change in seed["SpecChanges"]:
+        if quoted[change["order_id"]]:
+            assert change["approved_at"] < quoted[change["order_id"]].isoformat(), change
+
+
+def test_cast_milestones_run_in_order():
+    for order in CAST_ORDERS:
+        dates = [d for d in milestones(order).values() if d]
+        assert dates == sorted(dates), (order["order_id"], milestones(order))

@@ -192,7 +192,7 @@ def order_dates(rng: random.Random, status: str, paid_index: int) -> dict:
         created = delivered - timedelta(days=rng.randint(55, 110))
     else:
         created = TODAY - timedelta(days=rng.randint(*days_before[status]))
-    return {"created": created.isoformat(), "week": week,
+    return {"created": created.isoformat(), "week": week, "delivered": delivered.isoformat() if delivered else "",
             "issued": issued.isoformat() if issued else "", "paid_date": paid.isoformat() if paid else ""}
 
 
@@ -247,7 +247,7 @@ def build_filler(rng: random.Random) -> tuple[list[dict], list[dict]]:
             "partner_id": partner_id or customer["partner_id"], "created": dates["created"], "status": status,
             "project_name": rng.choice(PROJECTS), "delivery_postcode": customer["postcode"],
             "target_delivery_week": dates["week"], "fitting": "yes" if rng.random() < 0.4 else "no",
-            "notes": rng.choice(ORDER_NOTES), "items": make_items(rng, status),
+            "notes": rng.choice(ORDER_NOTES), "items": make_items(rng, status), "delivered": dates["delivered"],
             "invoice": {"issued": dates["issued"], "paid_date": dates["paid_date"]} if dates["issued"] else None,
         })
     return customers, orders

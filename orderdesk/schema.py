@@ -62,7 +62,6 @@ NON_BASIN_PRODUCTS = {"tall cabinet", "wall unit", "mirror cabinet"}
 FIELD_CATEGORY = {"product": "product", "paint_colour": "paint", "stone_top": "stone", "basin": "basin", "taps": "taps", "waste": "waste", "handles": "handles"}
 
 
-
 def required_fields_for(product: str) -> list[str]:
     """The fields that must be filled before this product can be made.
 
