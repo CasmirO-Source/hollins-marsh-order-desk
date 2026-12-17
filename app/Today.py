@@ -8,13 +8,15 @@ from decimal import Decimal, InvalidOperation
 
 import streamlit as st
 
-from common import greeting, money, order_link, page_setup, parse_date, plain, recent_urgent, store, urgent_reason
+from common import (greeting, money, order_link, page_header, page_setup, parse_date, plain, recent_urgent,
+                    status_badge, store, urgent_reason)
 from orderdesk.config import today
 from orderdesk.pipeline import SPEC_STATUSES
 from orderdesk.rules.spec import missing_fields
 
 INBOX_PAGE = "pages/1_Inbox.py"
 LIST_LENGTH = 5  # the lists are a glance, not a report
+KPI_MIN_WIDTH = 250  # pixels: the narrowest a card gets before the grid drops a column
 
 
 # --- The numbers (plain functions of the Sheet's rows) --------------------------------------
@@ -70,14 +72,28 @@ def unpaid_invoices(invoices: list[dict]) -> tuple[Decimal, int]:
 
 # --- The page ---------------------------------------------------------------------------------
 
+def order_card(order: dict, names: dict[str, str], detail: str) -> None:
+    """One order as a small card: its link and status pill on top, the customer's name, then one line of detail."""
+    with st.container(border=True, gap="xsmall"):
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+            order_link(order["order_id"])
+            st.markdown(status_badge(order["status"]), width="content")
+        # The name is Sheet text, so plain() stops Markdown acting on it. Bold and dark, so it's easy to read.
+        st.markdown(f"**{plain(names.get(order['customer_id'], 'Unknown customer'))}**")
+        st.caption(detail)
+
+
 def show_urgent(messages: list[dict]) -> None:
     st.subheader("Needs attention today")
     if not messages:
         st.caption("Nothing urgent right now.")
     for row in messages[:LIST_LENGTH]:
-        st.markdown(f"**{plain(row['sender_name'] or row['sender'])}** · {row['received_at']}")
-        st.caption(plain(urgent_reason(row["note"])))
-        st.page_link(INBOX_PAGE, label="Open in the inbox", icon=":material/inbox:")
+        with st.container(border=True, gap="xsmall"):
+            st.markdown(f"**{plain(row['sender_name'] or row['sender'])}** · {row['received_at']}")
+            st.markdown(plain(urgent_reason(row["note"])))
+            with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+                st.badge("Urgent", icon=":material/priority_high:", color="red")
+                st.page_link(INBOX_PAGE, label="Open in the inbox", icon=":material/inbox:")
 
 
 def show_waiting(waiting: list[tuple[dict, int]], names: dict[str, str]) -> None:
@@ -85,8 +101,7 @@ def show_waiting(waiting: list[tuple[dict, int]], names: dict[str, str]) -> None
     if not waiting:
         st.caption("No orders are waiting on customers.")
     for order, days in waiting[:LIST_LENGTH]:
-        order_link(order["order_id"])
-        st.caption(f"{plain(names.get(order['customer_id'], 'Unknown customer'))} · waiting {days} days")
+        order_card(order, names, f":material/schedule: Waiting {days} days")
 
 
 def show_ready(ready: list[dict], names: dict[str, str]) -> None:
@@ -94,15 +109,12 @@ def show_ready(ready: list[dict], names: dict[str, str]) -> None:
     if not ready:
         st.caption("No orders are ready to quote.")
     for order in ready[:LIST_LENGTH]:
-        order_link(order["order_id"])
-        st.caption(f"{plain(names.get(order['customer_id'], 'Unknown customer'))} · "
-                   f"{plain(order['project_name'] or 'No project name')}")
+        order_card(order, names, plain(order["project_name"] or "No project name"))
 
 
-name = page_setup("Today")
+name = page_setup("Today", ":material/today:")
 now = today()
-st.title(greeting(name, datetime.now().hour))
-st.caption(f"{now:%A} {now.day} {now:%B %Y}")
+page_header(greeting(name, datetime.now().hour), f"{now:%A} {now.day} {now:%B %Y}")
 
 sheet = store()
 orders, items, inbox = sheet.read("Orders"), sheet.read("OrderItems"), sheet.read("Inbox")
@@ -114,24 +126,33 @@ ready = ready_to_quote(orders, items)
 this_week = week_label(now)
 owed, unpaid_count = unpaid_invoices(invoices)
 
-columns = st.columns(5)
-columns[0].metric("Suggestions awaiting approval", sum(1 for row in suggestions if row["state"] == "pending"))
-with columns[0]:
-    st.page_link(INBOX_PAGE, label="Review them", icon=":material/inbox:")
-columns[1].metric("Waiting on customers", len(waiting))
-if waiting:
-    columns[1].caption(f"Oldest: {waiting[0][1]} days")
-columns[2].metric("Ready to quote", len(ready))
-columns[3].metric("Deliveries this week", deliveries_in_week(deliveries, this_week))
-columns[3].caption(f"Week {this_week}")
-columns[4].metric("Unpaid invoices", money(owed))
-columns[4].caption(f"{unpaid_count} invoices")
+# The five numbers as cards in a grid. Three columns on a laptop; on a narrower screen (or zoomed in)
+# the grid drops to two, then one, so the full labels and the pound amounts always fit.
+# The first card is the one that needs a person, so it is two rows tall.
+cards = st.grid(3, min_column_width=KPI_MIN_WIDTH, border=True)
+with cards.cell(row_span=2):
+    st.metric("Suggestions awaiting approval", sum(1 for row in suggestions if row["state"] == "pending"))
+    st.caption("Changes Claude found in customers' messages. None reaches an order until a person approves it.")
+    st.page_link(INBOX_PAGE, label="Review them", icon=":material/arrow_forward:")
+with cards.cell():
+    st.metric("Waiting on customers", len(waiting), help="Days count from the customer's last message.")
+    st.caption(f"Oldest: {waiting[0][1]} days" if waiting else "Nobody to chase")
+with cards.cell():
+    st.metric("Deliveries this week", deliveries_in_week(deliveries, this_week))
+    st.caption(f"Week {this_week}")
+with cards.cell():
+    st.metric("Ready to quote", len(ready), help="Every item has all its details, and there's no quote yet.")
+    st.caption("Every detail in, no quote yet")
+with cards.cell():
+    st.metric("Unpaid invoices", money(owed), help="The balance still due on every invoice not ticked as paid.")
+    st.caption(f"{unpaid_count} invoices")
 
-st.divider()
-left, middle, right = st.columns(3)
-with left:
+# The three lists side by side, reflowing the same way as the cards above.
+st.space("small")
+lists = st.grid(3, min_column_width=KPI_MIN_WIDTH, gap="medium")
+with lists.cell():
     show_urgent(recent_urgent(inbox, now))
-with middle:
+with lists.cell():
     show_waiting(waiting, names)
-with right:
+with lists.cell():
     show_ready(ready, names)
