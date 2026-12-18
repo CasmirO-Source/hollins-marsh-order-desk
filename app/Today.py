@@ -72,12 +72,15 @@ def unpaid_invoices(invoices: list[dict]) -> tuple[Decimal, int]:
 
 # --- The page ---------------------------------------------------------------------------------
 
-def order_card(order: dict, names: dict[str, str], detail: str) -> None:
-    """One order as a small card: its link and status pill on top, the customer's name, then one line of detail."""
+def order_card(order: dict, names: dict[str, str], detail: str, pill: str = "") -> None:
+    """One order as a small card: its link and status pill on top, the customer's name, then one line of detail.
+
+    The pill shows the order's status from the Sheet, unless the list gives its own (e.g. "Ready to quote")."""
     with st.container(border=True, gap="xsmall"):
         with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
             order_link(order["order_id"])
-            st.markdown(status_badge(order["status"]), width="content")
+            pill_text = f":blue-badge[{pill}]" if pill else status_badge(order["status"])
+            st.markdown(pill_text, width="content")
         # The name is Sheet text, so plain() stops Markdown acting on it. Bold and dark, so it's easy to read.
         st.markdown(f"**{plain(names.get(order['customer_id'], 'Unknown customer'))}**")
         st.caption(detail)
@@ -96,12 +99,19 @@ def show_urgent(messages: list[dict]) -> None:
                 st.page_link(INBOX_PAGE, label="Open in the inbox", icon=":material/inbox:")
 
 
+def note_if_cut(total: int, where: str) -> None:
+    """Say so when a list shows only the first few, so the count above it adds up."""
+    if total > LIST_LENGTH:
+        st.caption(f"Showing the {LIST_LENGTH} longest of {total}. See {where} for the rest.")
+
+
 def show_waiting(waiting: list[tuple[dict, int]], names: dict[str, str]) -> None:
     st.subheader("Waiting on customers")
     if not waiting:
         st.caption("No orders are waiting on customers.")
     for order, days in waiting[:LIST_LENGTH]:
         order_card(order, names, f":material/schedule: Waiting {days} days")
+    note_if_cut(len(waiting), "Orders")
 
 
 def show_ready(ready: list[dict], names: dict[str, str]) -> None:
@@ -109,7 +119,8 @@ def show_ready(ready: list[dict], names: dict[str, str]) -> None:
     if not ready:
         st.caption("No orders are ready to quote.")
     for order in ready[:LIST_LENGTH]:
-        order_card(order, names, plain(order["project_name"] or "No project name"))
+        order_card(order, names, plain(order["project_name"] or "No project name"), pill="Ready to quote")
+    note_if_cut(len(ready), "Orders")
 
 
 name = page_setup("Today", ":material/today:")
@@ -123,6 +134,10 @@ names = {row["customer_id"]: row["name"] for row in sheet.read("Customers")}
 
 waiting = waiting_on_customers(orders, inbox, now)
 ready = ready_to_quote(orders, items)
+# An order whose customer has sent every detail isn't waiting on them any more, even though its
+# status only moves on once it's priced. So it shows under "Ready to quote" only, never in both lists.
+ready_ids = {order["order_id"] for order in ready}
+waiting = [(order, days) for order, days in waiting if order["order_id"] not in ready_ids]
 this_week = week_label(now)
 owed, unpaid_count = unpaid_invoices(invoices)
 

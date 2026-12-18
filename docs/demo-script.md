@@ -54,7 +54,7 @@ How it maps to the brief's three parts:
 
 ### Today (1:20 to 1:40)
 
-**Show:** the Today page on a fresh seed. You should see roughly: "Suggestions awaiting approval" 0, "Waiting on customers" 9, "Ready to quote" 1, "Unpaid invoices" £7,687.80 across 5 invoices.
+**Show:** the Today page on a fresh seed. You should see roughly: "Suggestions awaiting approval" 0, "Waiting on customers" 8, "Ready to quote" 1, "Unpaid invoices" £7,687.80 across 5 invoices.
 
 **Say:**
 > This is the first screen in the morning. It answers one question: what needs me today? Approvals, customers we're waiting on, quotes to send, deliveries and unpaid invoices, all read straight from the Sheet.

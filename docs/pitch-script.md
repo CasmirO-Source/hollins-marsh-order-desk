@@ -53,10 +53,10 @@ A sales-pitch version of the demo, in three parts: **the problem**, **the fix, o
 
 ### Today: what needs me right now? (1:50 to 2:20)
 
-**Show:** the Today page: 9 waiting on customers, the oldest at 26 days; 1 ready to quote; £7,687.80 unpaid across 5 invoices.
+**Show:** the Today page: 8 waiting on customers, the oldest at 26 days; 1 ready to quote; £7,687.80 unpaid across 5 invoices.
 
 **Say:**
-> First thing in the morning, the team opens this page. Nine customers we're waiting on, and the oldest has been quiet for twenty-six days. One order ready to price. And almost eight thousand pounds of unpaid invoices. No digging. The whole day on one page.
+> First thing in the morning, the team opens this page. Eight customers we're waiting on, and the oldest has been quiet for twenty-six days. Here are the five who've waited longest. And one order where the customer has sent every detail, ready to price. And almost eight thousand pounds of unpaid invoices. No digging. The whole day on one page.
 
 ### Inbox: reading every customer note for you (2:20 to 3:20)
 
