@@ -47,9 +47,9 @@ A sales-pitch version of the demo, in three parts: **the problem**, **the fix, o
 **Show:** the Today page.
 
 **Say:**
-> This is Order Desk. It doesn't replace your Google Sheet. It works on top of it, and the Sheet stays the place where everything lives. That fixes point eight: nobody has to leave the tool they know.
+> This is Order Desk. It doesn't replace your Google Sheet. It works on top of it, and the Sheet stays the place where everything lives. So the team never has to leave the Google Sheet they know.
 >
-> And it follows one rule, to fix point nine. The AI only reads and drafts. Fixed rules do anything to do with money or quantity. And a real person approves before anything goes into the Sheet.
+> And to give you AI the team can trust, it follows one rule. The AI only reads and drafts. Fixed rules do anything to do with money or quantity. And a real person approves before anything goes into the Sheet.
 
 ### Today: what needs me right now? (1:50 to 2:20)
 
@@ -65,7 +65,7 @@ A sales-pitch version of the demo, in three parts: **the problem**, **the fix, o
 **Show:** the 30 new notes waiting.
 
 **Say:**
-> This fixes points two and three. Thirty new notes have come in, from every channel. Here's what happens when the team clicks to read them.
+> Right now, customer decisions arrive in bits, on every channel, and nobody can see the whole picture. This page fixes that. Thirty new notes have come in, from every channel. Here's what happens when the team clicks to read them.
 >
 > First, plain code matches each one to the right customer, by phone number or email. Only the hard ones go to the AI, and it can only pick from orders I give it.
 >
@@ -84,7 +84,7 @@ A sales-pitch version of the demo, in three parts: **the problem**, **the fix, o
 **Show:** each detail marked confirmed, waiting or missing; the "Still needed from the customer" list; the timeline.
 
 **Say:**
-> This fixes points three and four. Here's Sophie's order. Every detail is marked: confirmed, waiting for approval, or still missing. And here's the list of what we still need from her.
+> Right now, finding where an order is up to means reading back through up to eighty emails, and chasing is done from memory. This page fixes both. Here's Sophie's order. Every detail is marked: confirmed, waiting for approval, or still missing. And here's the list of what we still need from her.
 >
 > Instead of reading back through eighty emails, the team gets the answer in one look. And the app drafts the chaser for them, asking only for what's missing. A person reads it, edits it if needed, and hits send. The app never contacts a customer by itself.
 
@@ -95,7 +95,7 @@ A sales-pitch version of the demo, in three parts: **the problem**, **the fix, o
 **Show:** the job card. Then the refused invoice with both figures: the Sheet says £6,886.00, the price list gives £6,846.00.
 
 **Say:**
-> This fixes point five. A job card for the workshop, made in one click from the order. No handwriting.
+> Right now, job cards and invoices are written by hand, and one typing mistake on a price goes straight to the customer. Here's a job card for the workshop, made in one click from the order. No handwriting.
 >
 > Now Laura's invoice. The total typed into the Sheet is forty pounds higher than the price list. A handwritten invoice would have gone out wrong. Here, the app stops, puts both figures on the page, and a person decides. The AI never touches money. Quote and invoice both come from the price rules, every time.
 
@@ -108,7 +108,7 @@ A sales-pitch version of the demo, in three parts: **the problem**, **the fix, o
 **Show:** the 11 orders across the vans and days, each van's driver, load and stops, and HM-1017 on the Luton.
 
 **Say:**
-> This fixes point seven. The first week of January has eleven orders ready to go. One click, and they're on the vans, day by day and area by area, within each van's weight and room, with a driver who's working that day. Charlotte's heavy stone top only goes on the Luton, the van with the tail-lift. Clear rules the team can follow, and change if they need to.
+> Right now, planning a week of deliveries takes hours: which van, which driver, which day, and what fits. The first week of January has eleven orders ready to go. One click, and they're on the vans, day by day and area by area, within each van's weight and room, with a driver who's working that day. Charlotte's heavy stone top only goes on the Luton, the van with the tail-lift. Clear rules the team can follow, and change if they need to.
 
 ### Commissions: partner pay, done (5:45 to 6:30)
 
@@ -117,7 +117,7 @@ A sales-pitch version of the demo, in three parts: **the problem**, **the fix, o
 **Show:** Studio Fenwick Interiors £187.10 on HM-1020, and The Tiled House £228.41 on HM-1023.
 
 **Say:**
-> And this fixes point six. Partner pay for December, worked out from paid invoices, at each partner's own rate. No side calculation. It's ready the moment an invoice is paid.
+> And right now, partner pay is worked out on the side every month. Here's December, worked out from paid invoices, at each partner's own rate. No side calculation. It's ready the moment an invoice is paid.
 
 ## Part 3: The payoff, in numbers (6:30 to 7:45)
 
